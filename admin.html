@@ -455,15 +455,19 @@
       display: block;
     }
     .id-card-qr {
-      width: 112px;
-      height: 112px;
+      width: 144px;
+      height: 144px;
       border: 1px solid var(--border);
       border-radius: 8px;
       padding: 4px;
       background: var(--white);
       margin: 10px auto 4px;
       display: block;
+      object-fit: contain;
     }
+    #idCardQrStage { width: 144px; height: 144px; margin: 10px auto 4px; position: relative; display: grid; place-items: center; }
+    #idCardQrStage canvas { width: 144px !important; height: 144px !important; display: block; }
+    #idCardQrStage .qr-center-logo { position: absolute; width: 38px; height: 38px; padding: 5px; object-fit: contain; background: #fff; border: 2px solid #fff; border-radius: 8px; }
 
     .msg {
       margin-top: 12px;
@@ -1091,8 +1095,10 @@
   <div id="idCardModal" class="id-modal-backdrop" onclick="if(event.target===this) closeIdCardModal()">
     <div class="id-modal-box">
       <div id="idCardContent"></div>
-      <div style="display:flex;gap:8px;justify-content:center;">
+      <div style="display:flex;gap:8px;justify-content:center;flex-wrap:wrap;margin-top:10px;">
         <button type="button" class="btn btn-primary btn-sm" onclick="window.print()">Print ID Card</button>
+        <button type="button" class="btn btn-accent btn-sm" onclick="downloadMemberQr()">Download QR PNG</button>
+        <button type="button" class="btn btn-outline btn-sm" onclick="copyMemberVerifyLink()">Copy Verify Link</button>
         <button type="button" class="btn btn-outline btn-sm" onclick="closeIdCardModal()">Close</button>
       </div>
     </div>
@@ -1100,6 +1106,7 @@
 
   <div class="toast-bar" id="toastBar">Saved permanently!</div>
 
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
   <script>
     const STORAGE_KEY = "SHIKHOR_FULL_CMS_V2";
     const SESSION_KEY = "SHIKHOR_ADMIN_TAB_SESSION";
@@ -2285,11 +2292,96 @@
       await saveCms("Member ID deleted & backed up to Drive.");
     };
 
+    let currentMemberVerifyLink = "";
+    let currentMemberQrCanvas = null;
+
+    function buildMemberVerifyLink(uniqueId) {
+      const liveUrl = new URL("index.html", window.location.href);
+      liveUrl.search = "";
+      liveUrl.hash = "";
+      liveUrl.searchParams.set("verify", String(uniqueId || "").trim());
+      return liveUrl.href;
+    }
+
+    function getMemberQrLogo() {
+      return document.getElementById("prevHeroLogo")?.src || new URL("logo.png", window.location.href).href;
+    }
+
+    function renderBrandedMemberQr(verifyLink) {
+      const stage = document.getElementById("idCardQrStage");
+      stage.innerHTML = "";
+      currentMemberQrCanvas = null;
+      if (typeof QRCode === "undefined") {
+        stage.textContent = "QR library could not load. Please refresh and try again.";
+        return;
+      }
+      new QRCode(stage, {
+        text: verifyLink,
+        width: 320,
+        height: 320,
+        colorDark: "#261810",
+        colorLight: "#ffffff",
+        correctLevel: QRCode.CorrectLevel.H
+      });
+      const qrCanvas = stage.querySelector("canvas");
+      if (!qrCanvas) return;
+      const branded = document.createElement("canvas");
+      branded.width = 640;
+      branded.height = 640;
+      const ctx = branded.getContext("2d");
+      ctx.fillStyle = "#fff";
+      ctx.fillRect(0, 0, 640, 640);
+      ctx.imageSmoothingEnabled = false;
+      ctx.drawImage(qrCanvas, 0, 0, 640, 640);
+      const logo = new Image();
+      logo.crossOrigin = "anonymous";
+      logo.onload = () => {
+        const size = 104, x = (640 - size) / 2, y = (640 - size) / 2;
+        ctx.fillStyle = "#fff";
+        ctx.fillRect(x - 12, y - 12, size + 24, size + 24);
+        ctx.drawImage(logo, x, y, size, size);
+        currentMemberQrCanvas = branded;
+        const preview = document.createElement("img");
+        preview.className = "id-card-qr";
+        preview.alt = "Branded member verification QR code";
+        preview.src = branded.toDataURL("image/png");
+        stage.innerHTML = "";
+        stage.appendChild(preview);
+      };
+      logo.onerror = () => {
+        currentMemberQrCanvas = branded;
+        const preview = document.createElement("img");
+        preview.className = "id-card-qr";
+        preview.alt = "Member verification QR code";
+        preview.src = branded.toDataURL("image/png");
+        stage.innerHTML = "";
+        stage.appendChild(preview);
+      };
+      logo.src = getMemberQrLogo();
+    }
+
+    window.downloadMemberQr = () => {
+      if (!currentMemberQrCanvas) return;
+      const link = document.createElement("a");
+      link.href = currentMemberQrCanvas.toDataURL("image/png");
+      link.download = "shikhor-member-verification-qr.png";
+      link.click();
+    };
+
+    window.copyMemberVerifyLink = async () => {
+      if (!currentMemberVerifyLink) return;
+      try {
+        await navigator.clipboard.writeText(currentMemberVerifyLink);
+        showToast("Verification link copied!");
+      } catch (_) {
+        window.prompt("Copy verification link:", currentMemberVerifyLink);
+      }
+    };
+
     window.openIdCardModal = (id) => {
       const m = (cmsData.verifiedMembers || []).find((x) => x.id === id);
       if (!m) return;
-      const qrData = encodeURIComponent(m.uniqueId);
-      const qrUrl = `https://api.qrserver.com/v1/create-qr-code/?size=160x160&data=${qrData}`;
+      currentMemberVerifyLink = buildMemberVerifyLink(m.uniqueId);
       document.getElementById("idCardContent").innerHTML = `
         <div class="id-card-preview">
           <div style="color:var(--gold-soft);font-size:0.78rem;font-weight:700;letter-spacing:0.1em;text-transform:uppercase;">${esc(cmsData.site.brandName)}</div>
@@ -2305,11 +2397,12 @@
             ${m.email ? `<div><strong>Email:</strong> ${esc(m.email)}</div>` : ""}
             <div><strong>Valid Until:</strong> ${esc(m.validDate || "N/A")}</div>
           </div>
-          <img class="id-card-qr" src="${qrUrl}" alt="QR Code" />
-          <div style="font-size:0.68rem;color:var(--muted);">Scan QR or enter ID on our website to verify</div>
+          <div id="idCardQrStage" aria-label="Branded verification QR"></div>
+          <div style="font-size:0.68rem;color:var(--muted);">Scan QR to open instant member verification</div>
         </div>
       `;
       document.getElementById("idCardModal").classList.add("open");
+      renderBrandedMemberQr(currentMemberVerifyLink);
     };
 
     window.closeIdCardModal = () => {
