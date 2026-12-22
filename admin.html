@@ -411,6 +411,59 @@
       font-weight: 700;
       margin-left: 6px;
     }
+    .status-verified { background: var(--ok-bg); color: var(--ok); border: 1px solid #B7DEC6; }
+    .status-suspended { background: var(--err-bg); color: var(--err); border: 1px solid #F3C2C2; }
+
+    .id-modal-backdrop {
+      position: fixed;
+      inset: 0;
+      z-index: 400;
+      background: rgba(22, 13, 8, 0.8);
+      display: none;
+      align-items: center;
+      justify-content: center;
+      padding: 16px;
+    }
+    .id-modal-backdrop.open { display: flex; }
+    .id-modal-box {
+      background: var(--white);
+      border-radius: 18px;
+      padding: 22px;
+      max-width: 420px;
+      width: 100%;
+      text-align: center;
+      box-shadow: 0 24px 48px rgba(0,0,0,0.35);
+      position: relative;
+    }
+    .id-card-preview {
+      border: 2px solid var(--warm-clay);
+      border-radius: 14px;
+      overflow: hidden;
+      background: linear-gradient(180deg, var(--espresso) 0%, var(--deep-brown) 28%, var(--white) 28%, var(--white) 100%);
+      padding: 16px;
+      margin-bottom: 16px;
+      text-align: center;
+    }
+    .id-card-photo {
+      width: 86px;
+      height: 86px;
+      border-radius: 50%;
+      object-fit: cover;
+      border: 3px solid var(--gold-soft);
+      background: var(--cream);
+      margin: 12px auto 8px;
+      display: block;
+    }
+    .id-card-qr {
+      width: 112px;
+      height: 112px;
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 4px;
+      background: var(--white);
+      margin: 10px auto 4px;
+      display: block;
+    }
 
     .msg {
       margin-top: 12px;
@@ -521,6 +574,8 @@
         <button type="button" class="folder-btn" data-folder="f-team"><span>10. Our People (Team)</span><span class="f-pill" id="badgeTeam">14</span></button>
         <button type="button" class="folder-btn" data-folder="f-donate"><span>11. Donate &amp; Perks</span><span class="f-pill" id="badgePerk">3</span></button>
         <button type="button" class="folder-btn" data-folder="f-contact"><span>12. Contact &amp; Chat</span><span class="f-pill">FAQ</span></button>
+        <button type="button" class="folder-btn" data-folder="f-verify"><span>13. Member Verification</span><span class="f-pill" id="badgeVerify">0</span></button>
+        <button type="button" class="folder-btn" data-folder="f-campaigns"><span>14. Campaigns</span><span class="f-pill" id="badgeCampaign">0</span></button>
 
         <div class="sidebar-cloud-box">
           <div class="cloud-tag">GOOGLE DRIVE SYNC &amp; BACKUP</div>
@@ -914,7 +969,132 @@
             <div id="listFaq" style="margin-top:14px;"></div>
           </div>
         </section>
+
+        <section id="f-verify" class="folder-panel">
+          <div class="card">
+            <h2>13. Member Verification &amp; ID Card Manager</h2>
+            <p style="font-size:0.86rem;color:var(--muted);margin-top:-6px;margin-bottom:16px;">Create official Member Unique IDs with QR codes. Visitors can verify members by ID or QR scan directly on the live website.</p>
+            <form id="verifyForm">
+              <input type="hidden" id="verEditId" />
+              <div class="grid-3">
+                <div class="form-row">
+                  <label>Unique ID *</label>
+                  <input class="input" id="verUniqueId" placeholder="e.g. SF-2026-0001" required />
+                </div>
+                <div class="form-row">
+                  <label>Full Name *</label>
+                  <input class="input" id="verName" placeholder="Member Full Name" required />
+                </div>
+                <div class="form-row">
+                  <label>Position / Role *</label>
+                  <input class="input" id="verPosition" placeholder="e.g. Executive Member" required />
+                </div>
+              </div>
+              <div class="grid-3">
+                <div class="form-row">
+                  <label>Email</label>
+                  <input class="input" type="email" id="verEmail" placeholder="member@example.com" />
+                </div>
+                <div class="form-row">
+                  <label>Valid Until (Date) *</label>
+                  <input class="input" id="verValidDate" placeholder="e.g. 31/12/2027" required />
+                </div>
+                <div class="form-row">
+                  <label>Verification Status *</label>
+                  <select class="select" id="verStatus">
+                    <option value="Verified">Verified</option>
+                    <option value="Suspended">Suspended / Invalid</option>
+                  </select>
+                </div>
+              </div>
+              <div class="form-row">
+                <label>Member Photo (Any Image File, URL, or Path)</label>
+                <input type="file" id="pickVerPhoto" accept="image/*" style="display:none;" />
+                <div class="upload-box">
+                  <img id="prevVerPhoto" class="thumb-preview" src="logo.png" alt="Member ID" onerror="this.style.opacity='0.35'" />
+                  <input type="text" class="url-inline-input" id="verPhotoData" placeholder="Upload any image or enter URL / file path" />
+                  <button type="button" class="btn btn-accent btn-sm" id="btnVerPhoto">Upload Image</button>
+                  <button type="button" class="btn btn-outline btn-sm" id="btnClearVerPhoto">Clear</button>
+                  <span class="upload-meta" id="lblVerPhoto">All image types supported</span>
+                </div>
+              </div>
+              <button type="submit" class="btn btn-primary" id="verSaveBtn">Save &amp; Issue Member ID</button>
+              <div id="msgVerify" class="msg"></div>
+            </form>
+          </div>
+          <div class="card">
+            <div class="card-head-row">
+              <h3 style="margin:0;">Issued Member IDs</h3>
+              <input type="text" class="search-box" id="searchVerifyInput" placeholder="Search ID, name or email..." />
+            </div>
+            <div id="listVerify"></div>
+          </div>
+        </section>
+
+        <!-- NEW SECTION 14: CAMPAIGNS (FUNDRAISING & UPCOMING DRIVES) -->
+        <section id="f-campaigns" class="folder-panel">
+          <div class="card">
+            <h2>14. Campaigns Folder (Add / Edit / Delete)</h2>
+            <p style="font-size:0.86rem;color:var(--muted);margin-top:-6px;margin-bottom:16px;">Create upcoming or active donation campaigns (e.g. Winter Blanket Drive). They will appear in a dedicated Campaigns folder on the main website.</p>
+            <form id="campaignForm">
+              <input type="hidden" id="campEditId" />
+              <div class="grid-3">
+                <div class="form-row">
+                  <label>Campaign Subject / Title *</label>
+                  <input class="input" id="campSubject" placeholder="e.g. Winter Blanket & Warm Clothes Drive" required />
+                </div>
+                <div class="form-row">
+                  <label>Status *</label>
+                  <select class="select" id="campStatus">
+                    <option value="Active Fundraising">Active Fundraising</option>
+                    <option value="Upcoming">Upcoming</option>
+                    <option value="Completed">Completed</option>
+                  </select>
+                </div>
+                <div class="form-row">
+                  <label>Donation Target / Note</label>
+                  <input class="input" id="campTarget" placeholder="e.g. 500 Blankets / ৳1,50,000" />
+                </div>
+              </div>
+              <div class="form-row">
+                <label>Campaign Cover Photo (Any Image File, URL, or Path)</label>
+                <input type="file" id="pickCampImg" accept="image/*" style="display:none;" />
+                <div class="upload-box">
+                  <img id="prevCampImg" class="thumb-preview" src="gallery1.jpg" alt="Campaign" onerror="this.style.opacity='0.35'" />
+                  <input type="text" class="url-inline-input" id="campImgData" placeholder="Upload any image or enter URL / file path" />
+                  <button type="button" class="btn btn-accent btn-sm" id="btnCampImg">Upload Image</button>
+                  <button type="button" class="btn btn-outline btn-sm" id="btnClearCampImg">Clear</button>
+                  <span class="upload-meta" id="lblCampImg">All image types supported</span>
+                </div>
+              </div>
+              <div class="form-row">
+                <label>Campaign Details / Description *</label>
+                <textarea class="textarea" rows="3" id="campDesc" placeholder="Describe why donation is needed, location, distribution plan..." required></textarea>
+              </div>
+              <button type="submit" class="btn btn-primary" id="campSaveBtn">Save &amp; Publish Campaign</button>
+              <div id="msgCampaign" class="msg"></div>
+            </form>
+          </div>
+          <div class="card">
+            <div class="card-head-row">
+              <h3 style="margin:0;">All Campaigns</h3>
+              <input type="text" class="search-box" id="searchCampaignInput" placeholder="Search campaigns..." />
+            </div>
+            <div id="listCampaign"></div>
+          </div>
+        </section>
       </main>
+    </div>
+  </div>
+
+  <!-- ID Card Preview Modal -->
+  <div id="idCardModal" class="id-modal-backdrop" onclick="if(event.target===this) closeIdCardModal()">
+    <div class="id-modal-box">
+      <div id="idCardContent"></div>
+      <div style="display:flex;gap:8px;justify-content:center;">
+        <button type="button" class="btn btn-primary btn-sm" onclick="window.print()">Print ID Card</button>
+        <button type="button" class="btn btn-outline btn-sm" onclick="closeIdCardModal()">Close</button>
+      </div>
     </div>
   </div>
 
@@ -1059,7 +1239,9 @@
         { id: "faq-1", q: "How to join as volunteer?", a: "Click 'Join via Google Form' or 'Apply via Google Form' to submit your volunteer application." },
         { id: "faq-2", q: "How can I donate?", a: "Go to the Donate section for our official bKash and Nagad Send Money numbers." },
         { id: "faq-3", q: "Need more help?", a: "Click the WhatsApp button on the bottom-right or use the Contact buttons to reach us." }
-      ]
+      ],
+      verifiedMembers: [],
+      campaigns: []
     };
 
     function sanitizeDateInput(raw) {
@@ -1242,7 +1424,9 @@
         volunteers: Array.isArray(p.volunteers) ? p.volunteers : structuredClone(DEFAULT_CMS.volunteers),
         team: Array.isArray(p.team) ? p.team : structuredClone(DEFAULT_CMS.team),
         perks: Array.isArray(p.perks) ? p.perks : structuredClone(DEFAULT_CMS.perks),
-        chatFaq: Array.isArray(p.chatFaq) ? p.chatFaq : structuredClone(DEFAULT_CMS.chatFaq)
+        chatFaq: Array.isArray(p.chatFaq) ? p.chatFaq : structuredClone(DEFAULT_CMS.chatFaq),
+        verifiedMembers: Array.isArray(p.verifiedMembers) ? p.verifiedMembers : [],
+        campaigns: Array.isArray(p.campaigns) ? p.campaigns : []
       };
     }
 
@@ -1284,7 +1468,9 @@
             }),
             gallery: obj.gallery.map((g) => ({ ...g, image: g.image?.startsWith("data:") ? "gallery1.jpg" : g.image })),
             projects: obj.projects.map((p) => ({ ...p, image: p.image?.startsWith("data:") ? "" : p.image })),
-            team: obj.team.map((t) => ({ ...t, photo: t.photo?.startsWith("data:") ? "logo.png" : t.photo }))
+            team: obj.team.map((t) => ({ ...t, photo: t.photo?.startsWith("data:") ? "logo.png" : t.photo })),
+            verifiedMembers: (obj.verifiedMembers || []).map((v) => ({ ...v, photo: v.photo?.startsWith("data:") ? "logo.png" : v.photo })),
+            campaigns: (obj.campaigns || []).map((c) => ({ ...c, image: c.image?.startsWith("data:") ? "gallery1.jpg" : c.image }))
           };
           localStorage.setItem(STORAGE_KEY, JSON.stringify(light));
           return true;
@@ -1498,6 +1684,8 @@
       document.getElementById("badgeVol").textContent = cmsData.volunteers.length;
       document.getElementById("badgeTeam").textContent = cmsData.team.length;
       document.getElementById("badgePerk").textContent = cmsData.perks.length;
+      document.getElementById("badgeVerify").textContent = (cmsData.verifiedMembers || []).length;
+      document.getElementById("badgeCampaign").textContent = (cmsData.campaigns || []).length;
 
       document.getElementById("sumTeam").textContent = cmsData.team.length;
       document.getElementById("sumNotices").textContent = cmsData.notices.length;
@@ -1560,6 +1748,8 @@
       renderTeam();
       renderPerks();
       renderFaq();
+      renderVerifyList();
+      renderCampaignList();
     }
 
     setupImageHelper({ fileInputId: "pickHeroLogo", btnId: "btnHeroLogo", clearBtnId: "btnClearHeroLogo", urlInputId: "sHeroLogo", previewId: "prevHeroLogo", labelId: "lblHeroLogo", maxSize: 400 });
@@ -1568,6 +1758,8 @@
     setupImageHelper({ fileInputId: "pickGalleryImg", btnId: "btnGalleryImg", clearBtnId: "btnClearGalleryImg", urlInputId: "galImage", previewId: "prevGalleryImg", labelId: "lblGalleryImg", maxSize: 700 });
     setupImageHelper({ fileInputId: "pickProjImg", btnId: "btnProjImg", clearBtnId: "btnClearProjImg", urlInputId: "projImg", previewId: "prevProjImg", labelId: "lblProjImg", maxSize: 640 });
     setupImageHelper({ fileInputId: "pickTeamPhoto", btnId: "btnTeamPhoto", clearBtnId: "btnClearTeamPhoto", urlInputId: "teamPhotoData", previewId: "prevTeamPhoto", labelId: "lblTeamPhoto", maxSize: 480 });
+    setupImageHelper({ fileInputId: "pickVerPhoto", btnId: "btnVerPhoto", clearBtnId: "btnClearVerPhoto", urlInputId: "verPhotoData", previewId: "prevVerPhoto", labelId: "lblVerPhoto", maxSize: 480 });
+    setupImageHelper({ fileInputId: "pickCampImg", btnId: "btnCampImg", clearBtnId: "btnClearCampImg", urlInputId: "campImgData", previewId: "prevCampImg", labelId: "lblCampImg", maxSize: 700 });
 
     document.getElementById("heroForm").addEventListener("submit", async (e) => {
       e.preventDefault();
@@ -2046,6 +2238,182 @@
       e.target.reset();
       await saveCms("FAQ saved & backed up to Drive!");
       showMsg("msgFaq", "Saved & backed up to Google Drive.");
+    });
+
+    function renderVerifyList() {
+      const list = cmsData.verifiedMembers || [];
+      const q = (document.getElementById("searchVerifyInput").value || "").toLowerCase();
+      const filtered = list.filter((m) => !q || `${m.uniqueId} ${m.name} ${m.position} ${m.email || ""}`.toLowerCase().includes(q));
+      document.getElementById("listVerify").innerHTML = filtered.map((m) => `
+        <div class="list-row">
+          <div class="row-left">
+            <img class="row-avatar" src="${esc(m.photo || "logo.png")}" alt="" onerror="this.style.opacity='0.35'" />
+            <div>
+              <strong>${esc(m.name)}</strong>
+              <span class="admin-no-pill">${esc(m.uniqueId)}</span>
+              <span class="cat-pill ${m.status === "Suspended" ? "status-suspended" : "status-verified"}">${esc(m.status || "Verified")}</span>
+              <div style="font-size:0.82rem;color:var(--muted);">${esc(m.position)}${m.email ? " • " + esc(m.email) : ""} • Valid: ${esc(m.validDate || "N/A")}</div>
+            </div>
+          </div>
+          <div style="display:flex;gap:6px;flex-wrap:wrap;">
+            <button type="button" class="btn btn-accent btn-sm" onclick="openIdCardModal('${m.id}')">ID Card &amp; QR</button>
+            <button type="button" class="btn btn-outline btn-sm" onclick="editVerify('${m.id}')">Edit</button>
+            <button type="button" class="btn btn-danger btn-sm" onclick="delVerify('${m.id}')">Delete</button>
+          </div>
+        </div>
+      `).join("") || `<p style="color:var(--muted);">No member IDs issued yet.</p>`;
+    }
+    document.getElementById("searchVerifyInput").addEventListener("input", renderVerifyList);
+
+    window.editVerify = (id) => {
+      const m = (cmsData.verifiedMembers || []).find((x) => x.id === id);
+      if (!m) return;
+      document.getElementById("verEditId").value = m.id;
+      document.getElementById("verUniqueId").value = m.uniqueId || "";
+      document.getElementById("verName").value = m.name || "";
+      document.getElementById("verPosition").value = m.position || "";
+      document.getElementById("verEmail").value = m.email || "";
+      document.getElementById("verValidDate").value = m.validDate || "";
+      document.getElementById("verStatus").value = m.status || "Verified";
+      document.getElementById("verPhotoData").value = m.photo || "";
+      document.getElementById("prevVerPhoto").src = m.photo || "logo.png";
+      document.getElementById("prevVerPhoto").style.opacity = m.photo ? "1" : "0.35";
+    };
+
+    window.delVerify = async (id) => {
+      cmsData.verifiedMembers = (cmsData.verifiedMembers || []).filter((x) => x.id !== id);
+      await saveCms("Member ID deleted & backed up to Drive.");
+    };
+
+    window.openIdCardModal = (id) => {
+      const m = (cmsData.verifiedMembers || []).find((x) => x.id === id);
+      if (!m) return;
+      const qrData = encodeURIComponent(m.uniqueId);
+      const qrUrl = `https://api.qrserver.com/v1/create-qr-code/?size=160x160&data=${qrData}`;
+      document.getElementById("idCardContent").innerHTML = `
+        <div class="id-card-preview">
+          <div style="color:var(--gold-soft);font-size:0.78rem;font-weight:700;letter-spacing:0.1em;text-transform:uppercase;">${esc(cmsData.site.brandName)}</div>
+          <div style="color:var(--white);font-size:0.68rem;">Official Member Identity Card</div>
+          <img class="id-card-photo" src="${esc(m.photo || "logo.png")}" alt="" onerror="this.src='logo.png'" />
+          <h3 style="margin:4px 0 2px;font-size:1.22rem;">${esc(m.name)}</h3>
+          <div style="color:var(--earth-brown);font-weight:700;font-size:0.86rem;margin-bottom:6px;">${esc(m.position)}</div>
+          <div style="display:inline-block;padding:3px 10px;border-radius:999px;font-size:0.76rem;font-weight:700;" class="${m.status === "Suspended" ? "status-suspended" : "status-verified"}">
+            ${m.status === "Suspended" ? "NOT VERIFIED / SUSPENDED" : "✓ VERIFIED MEMBER"}
+          </div>
+          <div style="margin-top:10px;font-size:0.82rem;line-height:1.6;">
+            <div><strong>ID:</strong> ${esc(m.uniqueId)}</div>
+            ${m.email ? `<div><strong>Email:</strong> ${esc(m.email)}</div>` : ""}
+            <div><strong>Valid Until:</strong> ${esc(m.validDate || "N/A")}</div>
+          </div>
+          <img class="id-card-qr" src="${qrUrl}" alt="QR Code" />
+          <div style="font-size:0.68rem;color:var(--muted);">Scan QR or enter ID on our website to verify</div>
+        </div>
+      `;
+      document.getElementById("idCardModal").classList.add("open");
+    };
+
+    window.closeIdCardModal = () => {
+      document.getElementById("idCardModal").classList.remove("open");
+    };
+
+    document.getElementById("verifyForm").addEventListener("submit", async (e) => {
+      e.preventDefault();
+      if (!Array.isArray(cmsData.verifiedMembers)) cmsData.verifiedMembers = [];
+      const editId = document.getElementById("verEditId").value;
+      const uniqueId = document.getElementById("verUniqueId").value.trim().toUpperCase();
+      const obj = {
+        id: editId || ("ver-" + Date.now()),
+        uniqueId,
+        name: document.getElementById("verName").value.trim(),
+        position: document.getElementById("verPosition").value.trim(),
+        email: document.getElementById("verEmail").value.trim(),
+        validDate: document.getElementById("verValidDate").value.trim(),
+        status: document.getElementById("verStatus").value || "Verified",
+        photo: document.getElementById("verPhotoData").value.trim() || "logo.png"
+      };
+      if (editId) {
+        const idx = cmsData.verifiedMembers.findIndex((x) => x.id === editId);
+        if (idx >= 0) cmsData.verifiedMembers[idx] = obj;
+      } else {
+        cmsData.verifiedMembers.unshift(obj);
+      }
+      document.getElementById("verEditId").value = "";
+      document.getElementById("prevVerPhoto").src = "logo.png";
+      document.getElementById("prevVerPhoto").style.opacity = "0.35";
+      e.target.reset();
+      await saveCms("Member ID issued & backed up to Drive!");
+      showMsg("msgVerify", "Member ID saved & backed up to Google Drive.");
+    });
+
+    /* ================= SECTION 14: CAMPAIGNS LOGIC ================= */
+    function renderCampaignList() {
+      const list = cmsData.campaigns || [];
+      const q = (document.getElementById("searchCampaignInput").value || "").toLowerCase();
+      const filtered = list.filter((c) => !q || `${c.subject} ${c.status} ${c.target || ""} ${c.desc}`.toLowerCase().includes(q));
+      document.getElementById("listCampaign").innerHTML = filtered.map((c, idx) => `
+        <div class="list-row">
+          <div class="row-left">
+            ${c.image ? `<img class="row-avatar" src="${esc(c.image)}" alt="" onerror="this.style.display='none'" />` : ""}
+            <div>
+              <strong>${esc(c.subject)}</strong>
+              <span class="cat-pill">${esc(c.status || "Active Fundraising")}</span>
+              ${c.target ? `<span class="admin-no-pill">${esc(c.target)}</span>` : ""}
+              <div style="font-size:0.82rem;color:var(--muted);">${esc(c.desc)}</div>
+            </div>
+          </div>
+          <div style="display:flex;gap:6px;flex-wrap:wrap;">
+            <button type="button" class="btn btn-outline btn-sm" onclick="moveCmsItem('campaigns', ${idx}, -1)" ${idx === 0 ? "disabled" : ""}>Up</button>
+            <button type="button" class="btn btn-outline btn-sm" onclick="moveCmsItem('campaigns', ${idx}, 1)" ${idx === cmsData.campaigns.length - 1 ? "disabled" : ""}>Down</button>
+            <button type="button" class="btn btn-outline btn-sm" onclick="editCampaign('${c.id}')">Edit</button>
+            <button type="button" class="btn btn-danger btn-sm" onclick="delCampaign('${c.id}')">Delete</button>
+          </div>
+        </div>
+      `).join("") || `<p style="color:var(--muted);">No campaigns added yet.</p>`;
+    }
+    document.getElementById("searchCampaignInput").addEventListener("input", renderCampaignList);
+
+    window.editCampaign = (id) => {
+      const c = (cmsData.campaigns || []).find((x) => x.id === id);
+      if (!c) return;
+      document.getElementById("campEditId").value = c.id;
+      document.getElementById("campSubject").value = c.subject || "";
+      document.getElementById("campStatus").value = c.status || "Active Fundraising";
+      document.getElementById("campTarget").value = c.target || "";
+      document.getElementById("campImgData").value = c.image || "";
+      document.getElementById("prevCampImg").src = c.image || "gallery1.jpg";
+      document.getElementById("prevCampImg").style.opacity = c.image ? "1" : "0.35";
+      document.getElementById("campDesc").value = c.desc || "";
+    };
+
+    window.delCampaign = async (id) => {
+      cmsData.campaigns = (cmsData.campaigns || []).filter((x) => x.id !== id);
+      await saveCms("Campaign deleted & backed up to Drive.");
+    };
+
+    document.getElementById("campaignForm").addEventListener("submit", async (e) => {
+      e.preventDefault();
+      if (!Array.isArray(cmsData.campaigns)) cmsData.campaigns = [];
+      const editId = document.getElementById("campEditId").value;
+      const obj = {
+        id: editId || ("cmp-" + Date.now()),
+        subject: document.getElementById("campSubject").value.trim(),
+        status: document.getElementById("campStatus").value || "Active Fundraising",
+        target: document.getElementById("campTarget").value.trim(),
+        image: document.getElementById("campImgData").value.trim() || "gallery1.jpg",
+        desc: document.getElementById("campDesc").value.trim()
+      };
+      if (editId) {
+        const idx = cmsData.campaigns.findIndex((x) => x.id === editId);
+        if (idx >= 0) cmsData.campaigns[idx] = obj;
+      } else {
+        cmsData.campaigns.unshift(obj);
+      }
+      document.getElementById("campEditId").value = "";
+      document.getElementById("prevCampImg").src = "gallery1.jpg";
+      document.getElementById("prevCampImg").style.opacity = "0.35";
+      e.target.reset();
+      await saveCms("Campaign published & backed up to Drive!");
+      showMsg("msgCampaign", "Campaign saved & backed up to Google Drive.");
     });
 
     document.getElementById("exportJsonBtn").addEventListener("click", () => {
