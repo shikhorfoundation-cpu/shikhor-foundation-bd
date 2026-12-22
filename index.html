@@ -1405,9 +1405,27 @@
       if (!isVerify) stopQrScanner();
     }
 
+    function extractVerifyId(value) {
+      const raw = String(value || "").trim();
+      if (!raw) return "";
+      try {
+        const url = new URL(raw, window.location.href);
+        const fromQuery = url.searchParams.get("verify");
+        if (fromQuery) return fromQuery.trim().toUpperCase();
+      } catch (_) {}
+      const queryMatch = raw.match(/[?&]verify=([^&#]+)/i);
+      if (queryMatch) {
+        try { return decodeURIComponent(queryMatch[1]).trim().toUpperCase(); }
+        catch (_) { return queryMatch[1].trim().toUpperCase(); }
+      }
+      return raw.replace(/^\s+|\s+$/g, "").toUpperCase();
+    }
+
     function runMemberVerify(e) {
       if (e) e.preventDefault();
-      const inputId = document.getElementById("verifyIdInput").value.trim().toUpperCase();
+      const inputEl = document.getElementById("verifyIdInput");
+      const inputId = extractVerifyId(inputEl.value);
+      inputEl.value = inputId;
       const box = document.getElementById("verifyResultBox");
       if (!inputId) return;
 
@@ -1479,9 +1497,10 @@
             if (codes && codes.length) {
               const rawVal = String(codes[0].rawValue || "").trim();
               if (rawVal) {
-                document.getElementById("verifyIdInput").value = rawVal;
+                const scannedId = extractVerifyId(rawVal);
+                document.getElementById("verifyIdInput").value = scannedId;
                 stopQrScanner();
-                status.textContent = `Scanned ID: ${rawVal}`;
+                status.textContent = `Scanned ID: ${scannedId}`;
                 runMemberVerify();
               }
             }
@@ -1855,6 +1874,14 @@
       const remoteObj = await fetchRemoteCms(base);
       if (remoteObj && typeof remoteObj === "object") {
         renderSite(remoteObj);
+      }
+
+      // Deep-link verification runs only after local and remote CMS loading is complete.
+      const deepLinkId = extractVerifyId(new URL(window.location.href).searchParams.get("verify") || "");
+      if (deepLinkId) {
+        openVerifyModal();
+        document.getElementById("verifyIdInput").value = deepLinkId;
+        runMemberVerify();
       }
     })();
   </script>
