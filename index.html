@@ -24,6 +24,10 @@
       --wa: #1B9A4A;
       --bkash: #E2136E;
       --nagad: #F7941D;
+      --ok: #256341;
+      --ok-bg: #E2F1E8;
+      --err: #9B2C2C;
+      --err-bg: #FDECEC;
     }
 
     * { box-sizing: border-box; }
@@ -61,12 +65,35 @@
       from { opacity: 0; transform: translateY(10px) scale(0.98); }
       to { opacity: 1; transform: translateY(0) scale(1); }
     }
+    @keyframes tickerMove {
+      0% { transform: translateX(0); }
+      100% { transform: translateX(-50%); }
+    }
 
     .reveal {
       opacity: 1;
       transform: none;
       transition: opacity 0.65s cubic-bezier(0.22, 1, 0.36, 1), transform 0.65s cubic-bezier(0.22, 1, 0.36, 1);
     }
+
+    /* BNCC-inspired subtle top contact bar */
+    .top-utility {
+      background: #1B100A;
+      color: var(--sand-beige);
+      font-size: 0.78rem;
+      border-bottom: 1px solid rgba(229, 194, 149, 0.16);
+    }
+    .top-utility-inner {
+      max-width: 1180px;
+      margin: 0 auto;
+      padding: 6px 20px;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      flex-wrap: wrap;
+      gap: 10px;
+    }
+    .top-utility a { color: var(--gold-soft); text-decoration: none; font-weight: 600; }
 
     .nav {
       position: sticky;
@@ -189,6 +216,37 @@
     .hero p { color: var(--sand-beige); font-size: 1.06rem; max-width: 660px; margin: 0 auto 26px; }
     .hero-actions { display: flex; gap: 12px; justify-content: center; flex-wrap: wrap; }
 
+    /* BNCC-inspired Latest Ticker Bar */
+    .ticker-bar {
+      background: var(--espresso);
+      border-top: 1px solid rgba(229, 194, 149, 0.22);
+      border-bottom: 1px solid var(--border);
+      overflow: hidden;
+      display: flex;
+      align-items: center;
+    }
+    .ticker-tag {
+      background: linear-gradient(135deg, var(--warm-clay), var(--earth-brown));
+      color: var(--white);
+      font-size: 0.76rem;
+      font-weight: 800;
+      padding: 9px 14px;
+      letter-spacing: 0.08em;
+      flex-shrink: 0;
+      z-index: 2;
+    }
+    .ticker-track-wrap { overflow: hidden; flex: 1; }
+    .ticker-track {
+      display: inline-flex;
+      gap: 28px;
+      white-space: nowrap;
+      padding: 8px 18px;
+      color: var(--gold-soft);
+      font-size: 0.84rem;
+      animation: tickerMove 28s linear infinite;
+    }
+    .ticker-track a { color: var(--gold-soft); text-decoration: none; }
+
     .btn {
       display: inline-flex;
       align-items: center;
@@ -296,6 +354,9 @@
     .notice-card-footer {
       margin-top: auto;
       padding-top: 4px;
+      display: flex;
+      gap: 8px;
+      flex-wrap: wrap;
     }
 
     .founder-box {
@@ -333,6 +394,18 @@
       border-radius: 999px;
       font-size: 0.74rem;
       font-weight: 700;
+      margin-bottom: 8px;
+    }
+    .target-pill {
+      display: inline-block;
+      background: #EFE3D0;
+      color: var(--deep-brown);
+      border: 1px solid var(--warm-clay);
+      padding: 3px 10px;
+      border-radius: 999px;
+      font-size: 0.73rem;
+      font-weight: 700;
+      margin-left: 4px;
       margin-bottom: 8px;
     }
 
@@ -509,6 +582,51 @@
       border-radius: 999px;
     }
 
+    .ver-tabs {
+      display: flex;
+      gap: 8px;
+      margin-bottom: 18px;
+      flex-wrap: wrap;
+    }
+    .ver-result-card {
+      margin-top: 16px;
+      border-radius: 14px;
+      padding: 18px;
+      text-align: center;
+      border: 1.5px solid var(--border);
+      background: var(--cream);
+    }
+    .ver-result-card.ok { background: var(--ok-bg); border-color: #8FD1AC; }
+    .ver-result-card.err { background: var(--err-bg); border-color: #EFA9A9; }
+    .ver-badge {
+      display: inline-block;
+      padding: 4px 12px;
+      border-radius: 999px;
+      font-size: 0.82rem;
+      font-weight: 800;
+      margin-bottom: 10px;
+    }
+    .ver-badge.ok { background: var(--ok); color: #fff; }
+    .ver-badge.err { background: var(--err); color: #fff; }
+    .ver-avatar {
+      width: 88px;
+      height: 88px;
+      border-radius: 50%;
+      object-fit: cover;
+      border: 3px solid var(--ok);
+      margin: 6px auto 10px;
+      display: block;
+      background: var(--white);
+    }
+    #qrVideo {
+      width: 100%;
+      max-width: 340px;
+      border-radius: 12px;
+      border: 2px solid var(--warm-clay);
+      margin: 12px auto 0;
+      display: none;
+    }
+
     .footer {
       background: linear-gradient(180deg, var(--deep-brown) 0%, var(--espresso) 100%);
       color: var(--sand-beige);
@@ -677,6 +795,13 @@
 <body>
   <div id="copiedToast" class="copied-toast">Copied!</div>
 
+  <div class="top-utility">
+    <div class="top-utility-inner">
+      <span>Dhaka, Bangladesh • Youth-Led Non-Profit Initiative</span>
+      <span>Email: <a id="topUtilEmail" href="mailto:shikhor.foundation.bd@gmail.com">shikhor.foundation.bd@gmail.com</a></span>
+    </div>
+  </div>
+
   <nav class="nav">
     <div class="nav-inner">
       <a class="brand-link" href="#">
@@ -689,12 +814,14 @@
       <div class="nav-links">
         <a href="#about">About</a>
         <a href="#initiatives">Initiatives</a>
+        <a href="#campaignsSection" id="navCampLink" style="display:none;">Campaigns</a>
         <a href="#notices">Notices</a>
         <a href="#gallery">Gallery</a>
         <a href="#projectsSection" id="navProjLink" style="display:none;">Group Work</a>
         <a href="#volunteers">Volunteers</a>
         <a href="#team">Team</a>
         <a href="#donate">Donate</a>
+        <a href="javascript:void(0)" onclick="openVerifyModal()">Member Verification</a>
         <a href="admin.html" class="nav-admin-pill">Admin Studio</a>
       </div>
     </div>
@@ -708,11 +835,22 @@
       <p id="heroSubtitle">Empowering young people, inspiring communities and creating meaningful change across Bangladesh.</p>
       <div class="hero-actions">
         <a id="joinFormBtn" href="https://forms.gle/G841ht9aQ9ca1ja86" target="_blank" class="btn btn-gold">Join as Volunteer</a>
-        <a href="#notices" class="btn btn-light">Latest Notices</a>
+        <button type="button" class="btn btn-light" onclick="openVerifyModal()">Member Verification</button>
+        <a href="#campaignsSection" class="btn btn-outline-light">Campaigns</a>
+        <a href="#notices" class="btn btn-outline-light">Latest Notices</a>
         <a href="#donate" class="btn btn-outline-light">Support &amp; Donate</a>
       </div>
     </div>
   </header>
+
+  <div class="ticker-bar" aria-label="Latest Updates">
+    <div class="ticker-tag">LATEST</div>
+    <div class="ticker-track-wrap">
+      <div class="ticker-track" id="tickerTrack">
+        <a href="#notices">Official Updates &amp; Campaigns from Shikhor Foundation</a>
+      </div>
+    </div>
+  </div>
 
   <main class="container">
     <section class="stats-grid reveal">
@@ -763,6 +901,16 @@
         <p>Core areas where our youth team takes action.</p>
       </div>
       <div id="initGrid" class="grid-3"></div>
+    </section>
+
+    <!-- DEDICATED CAMPAIGNS FOLDER -->
+    <section id="campaignsSection" class="reveal" style="margin-bottom:52px;display:none;">
+      <div class="section-head">
+        <div class="section-eyebrow">Active &amp; Upcoming Drives</div>
+        <h2>Campaigns</h2>
+        <p>Seasonal relief, fundraising drives, and upcoming community initiatives.</p>
+      </div>
+      <div id="campaignsGrid" class="grid-3"></div>
     </section>
 
     <section id="notices" class="reveal" style="margin-bottom:52px;">
@@ -900,6 +1048,7 @@
         <h4>Quick Navigation</h4>
         <a href="#about">About &amp; Mission</a>
         <a href="#initiatives">Our Initiatives</a>
+        <a href="#campaignsSection">Campaigns</a>
         <a href="#notices">Notices &amp; Circulars</a>
         <a href="#gallery">Field Gallery</a>
         <a href="#team">Our People</a>
@@ -926,6 +1075,42 @@
     <div class="modal-box">
       <button type="button" class="modal-close" onclick="closeInfoModal()">✕</button>
       <div id="modalContent"></div>
+    </div>
+  </div>
+
+  <div id="verifyModal" class="modal-backdrop" onclick="if(event.target===this) closeVerifyModal()">
+    <div class="modal-box" style="max-width:560px;">
+      <button type="button" class="modal-close" onclick="closeVerifyModal()">✕</button>
+      <span class="pill">IDENTITY VERIFICATION</span>
+      <h2 style="margin-bottom:6px;font-size:1.45rem;">Member Verification &amp; Registration</h2>
+      <p style="margin:0 0 14px;font-size:0.86rem;color:var(--muted);">Verify an official Shikhor Foundation Member ID / QR Code, or apply to join as a new member.</p>
+
+      <div class="ver-tabs">
+        <button type="button" class="tab-btn active" id="tabBtnVerify" onclick="switchVerifyTab('verify')">Verify Member (ID / QR)</button>
+        <button type="button" class="tab-btn" id="tabBtnRegister" onclick="switchVerifyTab('register')">Join / Registration</button>
+      </div>
+
+      <div id="panelVerify">
+        <form id="verifySearchForm" onsubmit="runMemberVerify(event)">
+          <label style="display:block;font-weight:600;font-size:0.86rem;margin-bottom:6px;color:var(--deep-brown);">Enter Member Unique ID</label>
+          <div style="display:flex;gap:8px;flex-wrap:wrap;">
+            <input type="text" id="verifyIdInput" class="search-input" style="flex:1;" placeholder="e.g. SF-2026-0001" required />
+            <button type="submit" class="btn btn-dark btn-sm">Verify ID</button>
+            <button type="button" class="btn btn-outline btn-sm" id="btnQrScan" onclick="toggleQrScanner()">Scan QR</button>
+          </div>
+        </form>
+        <video id="qrVideo" playsinline></video>
+        <div id="qrStatus" style="font-size:0.8rem;color:var(--muted);margin-top:6px;"></div>
+        <div id="verifyResultBox"></div>
+      </div>
+
+      <div id="panelRegister" style="display:none;">
+        <div class="card" style="background:var(--cream);text-align:center;">
+          <h3 style="margin-bottom:8px;">Become a Verified Member</h3>
+          <p style="font-size:0.88rem;color:var(--muted);margin-bottom:16px;">Fill out our official Google Form to apply. Once approved by Admin Studio, you will receive a Unique ID &amp; QR Identity Card.</p>
+          <a id="modalJoinFormBtn" href="https://forms.gle/G841ht9aQ9ca1ja86" target="_blank" class="btn btn-gold">Open Registration Form</a>
+        </div>
+      </div>
     </div>
   </div>
 
@@ -1081,7 +1266,9 @@
         { id: "faq-1", q: "How to join as volunteer?", a: "Click 'Join via Google Form' or 'Apply via Google Form' to submit your volunteer application." },
         { id: "faq-2", q: "How can I donate?", a: "Go to the Donate section for our official bKash and Nagad Send Money numbers." },
         { id: "faq-3", q: "Need more help?", a: "Click the WhatsApp button on the bottom-right or use the Contact buttons to reach us." }
-      ]
+      ],
+      verifiedMembers: [],
+      campaigns: []
     };
 
     let activeData = structuredClone(DEFAULT_CMS);
@@ -1089,6 +1276,8 @@
     let showAllNotices = false;
     let selectedGalleryCat = "";
     let lastNoticeModalIdx = null;
+    let qrStream = null;
+    let qrScanTimer = null;
 
     function esc(s) {
       return String(s ?? "").replace(/[&<>"']/g, (m) => ({
@@ -1178,9 +1367,129 @@
       document.getElementById("infoModal").classList.add("open");
     }
 
+    function openCampaignModal(idx) {
+      const c = (activeData.campaigns || [])[idx];
+      if (!c) return;
+      document.getElementById("modalContent").innerHTML = `
+        <span class="pill">${esc(c.status || "Active Fundraising")}</span>
+        ${c.target ? `<span class="target-pill">${esc(c.target)}</span>` : ""}
+        <h3 style="font-size:1.38rem;margin-bottom:12px;">${esc(c.subject)}</h3>
+        ${c.image ? `<img class="modal-img" src="${esc(c.image)}" alt="${esc(c.subject)}" onerror="this.style.display='none'" />` : ""}
+        <p style="margin:0 0 16px;white-space:pre-line;">${esc(c.desc)}</p>
+        <a href="#donate" class="btn btn-dark" onclick="closeInfoModal()">Donate for This Campaign</a>
+      `;
+      document.getElementById("infoModal").classList.add("open");
+    }
+
     function closeInfoModal() {
       lastNoticeModalIdx = null;
       document.getElementById("infoModal").classList.remove("open");
+    }
+
+    function openVerifyModal() {
+      document.getElementById("verifyModal").classList.add("open");
+      switchVerifyTab("verify");
+    }
+
+    function closeVerifyModal() {
+      stopQrScanner();
+      document.getElementById("verifyModal").classList.remove("open");
+    }
+
+    function switchVerifyTab(tab) {
+      const isVerify = tab === "verify";
+      document.getElementById("tabBtnVerify").classList.toggle("active", isVerify);
+      document.getElementById("tabBtnRegister").classList.toggle("active", !isVerify);
+      document.getElementById("panelVerify").style.display = isVerify ? "block" : "none";
+      document.getElementById("panelRegister").style.display = isVerify ? "none" : "block";
+      if (!isVerify) stopQrScanner();
+    }
+
+    function runMemberVerify(e) {
+      if (e) e.preventDefault();
+      const inputId = document.getElementById("verifyIdInput").value.trim().toUpperCase();
+      const box = document.getElementById("verifyResultBox");
+      if (!inputId) return;
+
+      const list = Array.isArray(activeData.verifiedMembers) ? activeData.verifiedMembers : [];
+      const found = list.find((m) => String(m.uniqueId || "").trim().toUpperCase() === inputId);
+
+      if (found && found.status !== "Suspended") {
+        box.innerHTML = `
+          <div class="ver-result-card ok">
+            <div class="ver-badge ok">✓ VERIFIED MEMBER</div>
+            <img class="ver-avatar" src="${esc(found.photo || "logo.png")}" alt="" onerror="this.src='logo.png'" />
+            <h3 style="margin:0 0 4px;">${esc(found.name)}</h3>
+            <div style="font-weight:700;color:var(--earth-brown);margin-bottom:8px;">${esc(found.position)}</div>
+            <div style="font-size:0.86rem;line-height:1.65;">
+              <div><strong>Unique ID:</strong> ${esc(found.uniqueId)}</div>
+              ${found.email ? `<div><strong>Email:</strong> ${esc(found.email)}</div>` : ""}
+              <div><strong>Valid Until:</strong> ${esc(found.validDate || "N/A")}</div>
+            </div>
+          </div>
+        `;
+      } else {
+        box.innerHTML = `
+          <div class="ver-result-card err">
+            <div class="ver-badge err">✕ NOT VERIFIED</div>
+            <p style="margin:0;font-size:0.9rem;color:var(--err);">
+              ${found ? `ID <strong>${esc(inputId)}</strong> is currently suspended or invalid.` : `No official member record found for ID <strong>${esc(inputId)}</strong>.`}
+            </p>
+          </div>
+        `;
+      }
+    }
+
+    function stopQrScanner() {
+      if (qrScanTimer) { clearInterval(qrScanTimer); qrScanTimer = null; }
+      if (qrStream) { qrStream.getTracks().forEach((t) => t.stop()); qrStream = null; }
+      const video = document.getElementById("qrVideo");
+      if (video) video.style.display = "none";
+      const btn = document.getElementById("btnQrScan");
+      if (btn) btn.textContent = "Scan QR";
+    }
+
+    async function toggleQrScanner() {
+      const video = document.getElementById("qrVideo");
+      const status = document.getElementById("qrStatus");
+      const btn = document.getElementById("btnQrScan");
+
+      if (qrStream) {
+        stopQrScanner();
+        status.textContent = "";
+        return;
+      }
+
+      if (!("BarcodeDetector" in window)) {
+        status.textContent = "Live QR camera scan requires a BarcodeDetector-supported browser (e.g. Chrome/Edge over HTTPS). You can enter the ID manually above.";
+        return;
+      }
+
+      try {
+        qrStream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: "environment" } });
+        video.srcObject = qrStream;
+        video.style.display = "block";
+        await video.play();
+        btn.textContent = "Stop QR";
+        status.textContent = "Point camera at the member's QR code...";
+        const detector = new BarcodeDetector({ formats: ["qr_code"] });
+        qrScanTimer = setInterval(async () => {
+          try {
+            const codes = await detector.detect(video);
+            if (codes && codes.length) {
+              const rawVal = String(codes[0].rawValue || "").trim();
+              if (rawVal) {
+                document.getElementById("verifyIdInput").value = rawVal;
+                stopQrScanner();
+                status.textContent = `Scanned ID: ${rawVal}`;
+                runMemberVerify();
+              }
+            }
+          } catch (_) {}
+        }, 450);
+      } catch (_) {
+        status.textContent = "Could not access camera. Please allow camera permission or type the ID manually.";
+      }
     }
 
     function openIdb() {
@@ -1241,7 +1550,9 @@
             }),
             gallery: (cmsObj.gallery || []).map((g) => ({ ...g, image: g.image?.startsWith("data:") ? "gallery1.jpg" : g.image })),
             projects: (cmsObj.projects || []).map((p) => ({ ...p, image: p.image?.startsWith("data:") ? "" : p.image })),
-            team: (cmsObj.team || []).map((t) => ({ ...t, photo: t.photo?.startsWith("data:") ? "logo.png" : t.photo }))
+            team: (cmsObj.team || []).map((t) => ({ ...t, photo: t.photo?.startsWith("data:") ? "logo.png" : t.photo })),
+            verifiedMembers: (cmsObj.verifiedMembers || []).map((v) => ({ ...v, photo: v.photo?.startsWith("data:") ? "logo.png" : v.photo })),
+            campaigns: (cmsObj.campaigns || []).map((c) => ({ ...c, image: c.image?.startsWith("data:") ? "gallery1.jpg" : c.image }))
           };
           localStorage.setItem(STORAGE_KEY, JSON.stringify(light));
         } catch (_) {}
@@ -1342,7 +1653,9 @@
         volunteers: Array.isArray(raw && raw.volunteers) ? raw.volunteers : DEFAULT_CMS.volunteers,
         team: Array.isArray(raw && raw.team) ? raw.team : DEFAULT_CMS.team,
         perks: Array.isArray(raw && raw.perks) ? raw.perks : DEFAULT_CMS.perks,
-        chatFaq: Array.isArray(raw && raw.chatFaq) ? raw.chatFaq : DEFAULT_CMS.chatFaq
+        chatFaq: Array.isArray(raw && raw.chatFaq) ? raw.chatFaq : DEFAULT_CMS.chatFaq,
+        verifiedMembers: Array.isArray(raw && raw.verifiedMembers) ? raw.verifiedMembers : [],
+        campaigns: Array.isArray(raw && raw.campaigns) ? raw.campaigns : []
       };
       activeData = d;
 
@@ -1353,6 +1666,9 @@
       document.getElementById("heroTitle").textContent = site.heroTitle;
       document.getElementById("heroSubtitle").textContent = site.heroSubtitle;
       document.getElementById("joinFormBtn").href = site.volunteerFormUrl || "#";
+      document.getElementById("modalJoinFormBtn").href = site.volunteerFormUrl || "#";
+      document.getElementById("topUtilEmail").textContent = site.email;
+      document.getElementById("topUtilEmail").href = `mailto:${site.email}`;
 
       const logo = site.heroLogo || "logo.png";
       document.getElementById("navLogo").src = logo;
@@ -1388,6 +1704,39 @@
           <p style="margin:0;color:var(--muted);">${esc(i.desc)}</p>
         </div>
       `).join("");
+
+      /* CAMPAIGNS RENDERING */
+      const campSec = document.getElementById("campaignsSection");
+      const navCampLink = document.getElementById("navCampLink");
+      if (Array.isArray(d.campaigns) && d.campaigns.length) {
+        campSec.style.display = "block";
+        navCampLink.style.display = "inline-block";
+        document.getElementById("campaignsGrid").innerHTML = d.campaigns.map((c, idx) => `
+          <div class="card notice-card">
+            ${c.image ? `<img class="item-img" src="${esc(c.image)}" alt="${esc(c.subject)}" onclick="openCampaignModal(${idx})" onerror="this.style.display='none'" />` : ""}
+            <div>
+              <span class="pill">${esc(c.status || "Active Fundraising")}</span>
+              ${c.target ? `<span class="target-pill">${esc(c.target)}</span>` : ""}
+            </div>
+            <h3 class="notice-card-title">${esc(c.subject)}</h3>
+            <p class="notice-card-excerpt">${esc(c.desc)}</p>
+            <div class="notice-card-footer">
+              <button type="button" class="btn btn-dark btn-sm" onclick="openCampaignModal(${idx})">Details</button>
+              <a href="#donate" class="btn btn-gold btn-sm">Donate Now</a>
+            </div>
+          </div>
+        `).join("");
+      } else {
+        campSec.style.display = "none";
+        navCampLink.style.display = "none";
+      }
+
+      /* TICKER UPDATES */
+      const tickerItems = [];
+      (d.campaigns || []).forEach((c) => tickerItems.push(`<a href="#campaignsSection">Campaign: ${esc(c.subject)}</a>`));
+      (d.notices || []).forEach((n) => tickerItems.push(`<a href="#notices">[${esc(n.category || "Notice")}] ${esc(n.title)}</a>`));
+      const tickerHtml = tickerItems.length ? tickerItems.join(" • ") : `<a href="#notices">Official Updates from Shikhor Foundation</a>`;
+      document.getElementById("tickerTrack").innerHTML = `${tickerHtml} • ${tickerHtml}`;
 
       renderNoticesList(d);
 
