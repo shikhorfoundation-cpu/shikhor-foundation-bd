@@ -76,7 +76,6 @@
       transition: opacity 0.65s cubic-bezier(0.22, 1, 0.36, 1), transform 0.65s cubic-bezier(0.22, 1, 0.36, 1);
     }
 
-    /* BNCC-inspired subtle top contact bar */
     .top-utility {
       background: #1B100A;
       color: var(--sand-beige);
@@ -170,7 +169,7 @@
         radial-gradient(circle at 85% 75%, rgba(229, 194, 149, 0.16), transparent 50%),
         linear-gradient(135deg, var(--espresso) 0%, var(--deep-brown) 55%, #4A3123 100%);
       color: var(--white);
-      padding: 78px 20px 68px;
+      padding: 64px 20px 62px;
       text-align: center;
     }
     .hero::before {
@@ -216,8 +215,9 @@
     .hero p { color: var(--sand-beige); font-size: 1.06rem; max-width: 660px; margin: 0 auto 26px; }
     .hero-actions { display: flex; gap: 12px; justify-content: center; flex-wrap: wrap; }
 
-    /* BNCC-inspired Latest Ticker Bar */
     .ticker-bar {
+      position: relative;
+      z-index: 12;
       background: var(--espresso);
       border-top: 1px solid rgba(229, 194, 149, 0.22);
       border-bottom: 1px solid var(--border);
@@ -245,6 +245,7 @@
       font-size: 0.84rem;
       animation: tickerMove 28s linear infinite;
     }
+    .ticker-track:hover { animation-play-state: paused; }
     .ticker-track a { color: var(--gold-soft); text-decoration: none; }
 
     .btn {
@@ -274,13 +275,13 @@
     .btn-dark { background: linear-gradient(135deg, var(--earth-brown), var(--deep-brown)); color: var(--white); }
     .btn-outline { background: var(--white); color: var(--deep-brown); border: 1.5px solid var(--border); }
 
-    .container { max-width: 1180px; margin: 0 auto; padding: 48px 20px 24px; }
+    .container { max-width: 1180px; margin: 0 auto; padding: 28px 20px 24px; }
 
     .stats-grid {
       display: grid;
       grid-template-columns: repeat(4, 1fr);
       gap: 16px;
-      margin-top: -82px;
+      margin-top: 0;
       margin-bottom: 48px;
       position: relative;
       z-index: 5;
@@ -784,7 +785,7 @@
     }
     @media (max-width: 600px) {
       .stats-grid, .grid-2, .grid-3 { grid-template-columns: 1fr; }
-      .container { padding: 36px 14px 20px; }
+      .container { padding: 24px 14px 20px; }
       .card { padding: 18px; }
       .search-input { width: 100%; min-width: 0; }
       .wa-float span.wa-label { display: none; }
@@ -903,7 +904,6 @@
       <div id="initGrid" class="grid-3"></div>
     </section>
 
-    <!-- DEDICATED CAMPAIGNS FOLDER -->
     <section id="campaignsSection" class="reveal" style="margin-bottom:52px;display:none;">
       <div class="section-head">
         <div class="section-eyebrow">Active &amp; Upcoming Drives</div>
@@ -1705,7 +1705,6 @@
         </div>
       `).join("");
 
-      /* CAMPAIGNS RENDERING */
       const campSec = document.getElementById("campaignsSection");
       const navCampLink = document.getElementById("navCampLink");
       if (Array.isArray(d.campaigns) && d.campaigns.length) {
@@ -1731,7 +1730,6 @@
         navCampLink.style.display = "none";
       }
 
-      /* TICKER UPDATES */
       const tickerItems = [];
       (d.campaigns || []).forEach((c) => tickerItems.push(`<a href="#campaignsSection">Campaign: ${esc(c.subject)}</a>`));
       (d.notices || []).forEach((n) => tickerItems.push(`<a href="#notices">[${esc(n.category || "Notice")}] ${esc(n.title)}</a>`));
