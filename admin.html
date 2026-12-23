@@ -1388,8 +1388,9 @@
         if (!res.ok) return false;
         const json = await res.json();
         const candidate = json && json.record && typeof json.record === "object" ? json.record : json;
-        if (!candidate || typeof candidate !== "object" || !candidate.site) return false;
-        cmsData = mergeCms(candidate);
+        if (!candidate || typeof candidate !== "object" || Array.isArray(candidate)) return false;
+        // A newly created Drive CMS file may be an empty object; treat it as a clean first-run state.
+        cmsData = candidate.site ? mergeCms(candidate) : mergeCms(DEFAULT_CMS);
         await saveIdbCms(cmsData);
         writeLocalStorageSafe(cmsData);
         updateStorageEstimate();
@@ -1536,81 +1537,75 @@
       if (!url) throw new Error("Google Apps Script URL is missing. Set it in Section #12.");
       const token = "IMG-" + Date.now() + "-" + Math.random().toString(36).slice(2, 10);
       const payload = { action: "uploadImage", token, fileName: String(fileName || "shikhor-image.jpg"), dataUrl };
-      await fetch(url, {
-        method: "POST",
-        mode: "no-cors",
+      const post = await fetch(url, {
+        method: "POST", mode: "no-cors",
         headers: { "Content-Type": "text/plain;charset=utf-8" },
         body: JSON.stringify(payload)
       });
+      // Poll quickly; the server stores a token result as soon as Drive finishes.
       const sep = url.includes("?") ? "&" : "?";
-      for (let attempt = 0; attempt < 20; attempt++) {
-        await new Promise(resolve => setTimeout(resolve, attempt === 0 ? 700 : 900));
+      for (let attempt = 0; attempt < 30; attempt++) {
+        await new Promise(resolve => setTimeout(resolve, attempt === 0 ? 350 : 400));
         const res = await fetch(`${url}${sep}action=uploadStatus&token=${encodeURIComponent(token)}&t=${Date.now()}`, { cache: "no-store" });
         if (!res.ok) continue;
         const out = await res.json();
         if (out && out.status === "done" && out.url) return out.url;
         if (out && out.status === "error") throw new Error(out.error || "Google Drive image upload failed.");
       }
-      throw new Error("Image upload could not be verified. Check Apps Script deployment and Drive permissions.");
+      throw new Error("Upload verification timed out. Please retry once; if it repeats, check the Apps Script deployment.");
     }
 
-    function processUploadedImageFile(file, maxSize = 900, quality = 0.82) {
-      return new Promise((resolve, reject) => {
-        if (!file) return reject(new Error("No file selected."));
-        if (!file.type || !file.type.startsWith("image/")) {
-          return reject(new Error("Please select a valid image file."));
-        }
-        if (file.size > 15 * 1024 * 1024) {
-          return reject(new Error("Image is larger than 15 MB. Please choose a smaller image."));
-        }
+    async function processUploadedImageFile(file, maxSize = 1280, quality = 0.74) {
+      if (!file) throw new Error("No file selected.");
+      const mime = String(file.type || "").toLowerCase();
+      const ext = String(file.name || "").toLowerCase();
+      if (!mime.startsWith("image/") && !/\.(jpe?g|png|webp|gif|svg|heic|heif)$/i.test(ext)) {
+        throw new Error("Please select an image file (JPG, PNG or WebP).");
+      }
+      if (file.size > 20 * 1024 * 1024) throw new Error("Image is over 20 MB. Please choose a smaller image.");
+      if (/gif|svg/.test(mime) || /\.(gif|svg)$/i.test(ext)) {
+        throw new Error("For best compatibility, please upload a JPG, PNG or WebP image. GIF/SVG uploads are not supported in this fast uploader.");
+      }
 
-        const mime = String(file.type).toLowerCase();
-        const isVectorOrAnimated = /svg|gif/.test(mime) || /\.(svg|gif)$/i.test(file.name || "");
-        const reader = new FileReader();
+      // Decode directly from the File when supported (faster and lower memory use than FileReader + data URL).
+      let bitmap;
+      try {
+        if (window.createImageBitmap) bitmap = await createImageBitmap(file, { imageOrientation: "from-image" });
+      } catch (_) { bitmap = null; }
 
-        reader.onload = () => {
-          const rawDataUrl = String(reader.result || "");
-          if (!rawDataUrl.startsWith("data:image/")) {
-            reject(new Error("The selected file could not be read as an image."));
-            return;
-          }
-          if (isVectorOrAnimated) {
-            uploadImageToDrive(rawDataUrl, file.name).then(resolve).catch(reject);
-            return;
-          }
-
+      let source = bitmap;
+      let revokeUrl = null;
+      if (!source) {
+        const objectUrl = URL.createObjectURL(file);
+        revokeUrl = objectUrl;
+        source = await new Promise((resolve, reject) => {
           const img = new Image();
-          img.onload = () => {
-            try {
-              let w = img.naturalWidth || img.width;
-              let h = img.naturalHeight || img.height;
-              if (!w || !h) throw new Error("Invalid image dimensions.");
-              if (w > maxSize || h > maxSize) {
-                const ratio = Math.min(maxSize / w, maxSize / h);
-                w = Math.max(1, Math.round(w * ratio));
-                h = Math.max(1, Math.round(h * ratio));
-              }
-              const canvas = document.createElement("canvas");
-              canvas.width = w;
-              canvas.height = h;
-              const ctx = canvas.getContext("2d");
-              if (!ctx) throw new Error("Image processing is unavailable.");
-              ctx.drawImage(img, 0, 0, w, h);
-
-              // JPEG is broadly compatible with static website image rendering.
-              let output = canvas.toDataURL("image/jpeg", quality);
-              if (!output || output.length < 100) output = rawDataUrl;
-              uploadImageToDrive(output, file.name).then(resolve).catch(reject);
-            } catch (err) {
-              reject(err);
-            }
-          };
-          img.onerror = () => reject(new Error("The image could not be decoded."));
-          img.src = rawDataUrl;
-        };
-        reader.onerror = () => reject(new Error("Could not read the selected image."));
-        reader.readAsDataURL(file);
-      });
+          img.onload = () => resolve(img);
+          img.onerror = () => reject(new Error(/heic|heif/i.test(mime + " " + ext)
+            ? "This phone selected a HEIC/HEIF photo that this browser cannot decode. Export or share it as JPG, then upload again."
+            : "The image could not be decoded. Please try a JPG or PNG image."));
+          img.src = objectUrl;
+        });
+      }
+      try {
+        const sw = source.width || source.naturalWidth;
+        const sh = source.height || source.naturalHeight;
+        if (!sw || !sh) throw new Error("Invalid image dimensions.");
+        const scale = Math.min(1, maxSize / Math.max(sw, sh));
+        const w = Math.max(1, Math.round(sw * scale));
+        const h = Math.max(1, Math.round(sh * scale));
+        const canvas = document.createElement("canvas");
+        canvas.width = w; canvas.height = h;
+        const ctx = canvas.getContext("2d", { alpha: false });
+        if (!ctx) throw new Error("Image processing is unavailable on this browser.");
+        ctx.drawImage(source, 0, 0, w, h);
+        const compressed = canvas.toDataURL("image/jpeg", quality);
+        if (!compressed || compressed.length < 100) throw new Error("Image compression failed. Please try another photo.");
+        return await uploadImageToDrive(compressed, (file.name || "shikhor-image").replace(/\.[^.]+$/, "") + ".jpg");
+      } finally {
+        if (bitmap && bitmap.close) bitmap.close();
+        if (revokeUrl) URL.revokeObjectURL(revokeUrl);
+      }
     }
 
     function setupImageHelper({ fileInputId, btnId, clearBtnId, urlInputId, previewId, labelId, maxSize = 600 }) {
@@ -1634,7 +1629,7 @@
         if (!file) return;
         lblEl.textContent = "Processing...";
         try {
-          const imageUrl = await processUploadedImageFile(file, 1600, 0.82);
+          const imageUrl = await processUploadedImageFile(file, 1280, 0.74);
           urlEl.value = imageUrl;
           prevEl.style.opacity = "1";
           prevEl.src = imageUrl;
@@ -1685,18 +1680,27 @@
       document.getElementById("lblNoticeMultiCount").textContent = `Processing ${files.length} image(s)...`;
       let added = 0;
       const failed = [];
-      for (const f of files) {
-        try {
-          const imageUrl = await processUploadedImageFile(f, 1600, 0.82);
-          draftNoticeImages.push(imageUrl);
-          added++;
-        } catch (err) {
-          failed.push(f.name + ": " + (err.message || "failed"));
+      let nextIndex = 0;
+      const uploaded = new Array(files.length);
+      async function uploadWorker() {
+        while (nextIndex < files.length) {
+          const index = nextIndex++;
+          const f = files[index];
+          try {
+            uploaded[index] = await processUploadedImageFile(f, 1280, 0.74);
+            added++;
+            document.getElementById("lblNoticeMultiCount").textContent = `Uploaded ${added}/${files.length} image(s)...`;
+          } catch (err) {
+            failed.push(f.name + ": " + (err.message || "failed"));
+          }
         }
       }
+      // Two simultaneous uploads are faster without overwhelming mobile devices or Apps Script.
+      await Promise.all(Array.from({ length: Math.min(2, files.length) }, () => uploadWorker()));
+      uploaded.filter(Boolean).forEach(url => draftNoticeImages.push(url));
       e.target.value = "";
       renderNoticeMultiThumbs();
-      showToast(`${added} image(s) added${failed.length ? `; ${failed.length} failed` : ""}.`);
+      showToast(`${added} image(s) uploaded${failed.length ? `; ${failed.length} failed` : ""}.`);
       if (failed.length) console.warn("Some notice images were not added:", failed);
     });
 
@@ -1716,15 +1720,22 @@
       showToast("All news images cleared.");
     });
 
-    function openDashboard(session) {
+    async function openDashboard(session) {
       currentAdmin = session;
       document.getElementById("loginBox").style.display = "none";
-      document.getElementById("dashBox").style.display = "block";
+      const dash = document.getElementById("dashBox");
+      dash.style.display = "block";
+      dash.style.pointerEvents = "none";
+      dash.style.opacity = "0.72";
       document.getElementById("whoAmI").textContent = `${session.username} (${session.adminId})`;
       document.getElementById("roleTag").textContent = session.role;
-      updateStorageEstimate();
+      showToast("Loading the latest saved data from Google Drive...");
+      const driveLoaded = await pullLatestFromDrive(true);
       refreshAll();
-      pullLatestFromDrive(true);
+      updateStorageEstimate();
+      dash.style.pointerEvents = "auto";
+      dash.style.opacity = "1";
+      if (!driveLoaded) showToast("Could not load Drive data. Check connection before editing to avoid overwriting saved changes.");
     }
 
     document.getElementById("loginForm").addEventListener("submit", (e) => {
