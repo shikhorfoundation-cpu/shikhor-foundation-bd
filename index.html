@@ -1124,7 +1124,7 @@
 
       <div id="panelVerify">
         <form id="verifySearchForm" onsubmit="runMemberVerify(event)">
-          <label style="display:block;font-weight:600;font-size:0.86rem;margin-bottom:6px;color:var(--deep-brown);">Enter Member Unique ID</label>
+          <label style="display:block;font-weight:600;font-size:0.86rem;margin-bottom:6px;color:var(--deep-brown);">Enter Member ID No.</label>
           <div style="display:flex;gap:8px;flex-wrap:wrap;">
             <input type="text" id="verifyIdInput" class="search-input" style="flex:1;" placeholder="e.g. SF-2026-0001" required />
             <button type="submit" class="btn btn-dark btn-sm">Verify ID</button>
@@ -1139,13 +1139,14 @@
       <div id="panelRegister" style="display:none;">
         <div class="card" style="background:var(--cream);text-align:center;">
           <h3 style="margin-bottom:8px;">Become a Verified Member</h3>
-          <p style="font-size:0.88rem;color:var(--muted);margin-bottom:16px;">Fill out our official Google Form to apply. Once approved by Admin Studio, you will receive a Unique ID &amp; QR Identity Card.</p>
+          <p style="font-size:0.88rem;color:var(--muted);margin-bottom:16px;">Fill out our official Google Form to apply. Once approved by Admin Studio, you will receive a ID No. &amp; QR Identity Card.</p>
           <a id="modalJoinFormBtn" href="https://forms.gle/G841ht9aQ9ca1ja86" target="_blank" class="btn btn-gold">Open Registration Form</a>
         </div>
         <form id="applyForm" class="card" style="margin-top:14px;">
           <h3 style="margin-bottom:10px;">Or apply here as a volunteer</h3>
           <input class="search-input apply-input" name="name" placeholder="Full name *" maxlength="80" required />
           <input class="search-input apply-input" name="phone" type="tel" placeholder="Phone number *" maxlength="30" required />
+          <select class="search-input apply-input" name="bloodGroup" aria-label="Blood group" required><option value="">-- Select Blood Group --</option><option value="A+">A+</option><option value="A-">A-</option><option value="B+">B+</option><option value="B-">B-</option><option value="AB+">AB+</option><option value="AB-">AB-</option><option value="O+">O+</option><option value="O-">O-</option><option value="Bombay (Oh+)">Bombay (Oh+)</option><option value="Bombay (Oh-)">Bombay (Oh-)</option></select>
           <input class="search-input apply-input" name="email" type="email" placeholder="Email" maxlength="100" />
           <input class="search-input apply-input" name="area" placeholder="Area / District" maxlength="120" />
           <textarea class="search-input apply-input" name="message" rows="3" placeholder="Why do you want to join?" maxlength="600"></textarea>
@@ -1517,8 +1518,8 @@
       const list = Array.isArray(activeData.verifiedMembers) ? activeData.verifiedMembers : [];
       const found = list.find((m) => String(m.uniqueId || "").trim().toUpperCase() === inputId);
 
-      verifiedCardMember = found && found.status !== "Suspended" ? found : null;
-      if (found && found.status !== "Suspended") {
+      verifiedCardMember = found && !["Suspended", "Inactive"].includes(found.status) ? found : null;
+      if (found && !["Suspended", "Inactive"].includes(found.status)) {
         box.innerHTML = `
           <div class="ver-result-card ok">
             <div class="ver-badge ok">✓ VERIFIED MEMBER</div>
@@ -1526,7 +1527,8 @@
             <h3 style="margin:0 0 4px;">${esc(found.name)}</h3>
             <div style="font-weight:700;color:var(--earth-brown);margin-bottom:8px;">${esc(found.position)}</div>
             <div style="font-size:0.86rem;line-height:1.65;">
-              <div><strong>Unique ID:</strong> ${esc(found.uniqueId)}</div>
+              <div><strong>ID No.:</strong> ${esc(found.uniqueId)}</div>
+              ${found.bloodGroup ? `<div><strong>Blood Group:</strong> ${esc(found.bloodGroup)}</div>` : ""}
               ${found.email ? `<div><strong>Email:</strong> ${esc(found.email)}</div>` : ""}
               <div><strong>Valid Until:</strong> ${esc(found.validDate || "N/A")}</div>
             </div>
@@ -1890,6 +1892,7 @@
           <img class="team-avatar" src="${esc(m.photo || "logo.png")}" alt="${esc(m.name || "")}" onclick="openImageModal(${jsArg(m.photo || "logo.png")}, ${jsArg(m.name || "")}, ${jsArg(m.role || "")})" onerror="if(this.src.indexOf('logo.png')===-1){this.src='logo.png';}else{this.style.opacity='0.45';}" />
           <h3 style="font-size:1.06rem;margin-bottom:4px;">${esc(m.name)}</h3>
           <div style="font-size:0.85rem;color:var(--muted);">${esc(m.role)}</div>
+          ${m.bloodGroup ? `<div style="font-size:0.85rem;font-weight:700;color:#9B2C2C;">Blood: ${esc(m.bloodGroup)}</div>` : ""}
         </div>
       `).join("");
 
@@ -1956,6 +1959,7 @@
 
     /* ================= ID CARD RENDERER (same code on website and admin) ================= */
     const ID_FIELD_DEFAULTS = {
+      bloodGroup: { x: 50, y: 64, size: 4, color: "#9B2C2C", show: true },
       photo: { x: 31, y: 22, w: 38, h: 24, show: true },
       name: { x: 50, y: 53, size: 6, color: "#3B271C", show: true },
       position: { x: 50, y: 59, size: 4, color: "#76543D", show: true },
@@ -2014,6 +2018,43 @@
       while (ctx.measureText(text).width > maxWidth && size > 8);
       ctx.fillText(text, x, y);
     }
+    function idBasicCard(member, data, photo, logo, qr) {
+      const c = document.createElement("canvas"); c.width = 1280; c.height = 1010; c.dataset.sides = "2";
+      const ctx = c.getContext("2d"), site = (data && data.site) || {}, brand = site.brandName || "SHIKHOR FOUNDATION";
+      const box = (x, y, w, h, color) => { ctx.fillStyle = color; ctx.fillRect(x, y, w, h); };
+      const text = (t, x, y, px, color, weight) => idText(ctx, t, x, y, px, color, weight || 700, 560);
+      const bad = member.status === "Suspended", blood = member.bloodGroup || "N/A";
+      box(0, 0, 1280, 1010, "#FBF6EE");
+      [0, 640].forEach((x) => { box(x, 0, 640, 180, "#3B271C"); box(x, 180, 640, 10, "#E5C295"); box(x, 950, 640, 60, "#3B271C"); });
+      /* front */
+      if (logo) ctx.drawImage(logo, 275, 18, 90, 90);
+      text(brand, 320, 132, 36, "#E5C295");
+      text("Official Member Identity Card", 320, 165, 20, "#FFFFFF", 500);
+      box(185, 222, 270, 320, "#E5C295");
+      if (photo) idCover(ctx, photo, 193, 230, 254, 304);
+      text(member.name || "", 320, 600, 44, "#3B271C");
+      text(member.position || "", 320, 652, 28, "#76543D");
+      text(`ID No.: ${member.uniqueId}`, 320, 720, 30, "#2C2019");
+      box(190, 765, 260, 70, "#9B2C2C");
+      text(`Blood: ${blood}`, 320, 801, 32, "#FFFFFF", 800);
+      box(100, 870, 440, 52, bad ? "#FDECEC" : "#E2F1E8");
+      text(bad ? "NOT VERIFIED / SUSPENDED" : "✓ VERIFIED MEMBER", 320, 897, 24, bad ? "#9B2C2C" : "#256341");
+      text(site.tagline || "", 320, 980, 22, "#E5C295", 500);
+      /* back */
+      text(brand, 960, 75, 36, "#E5C295");
+      text("Member Verification", 960, 130, 24, "#FFFFFF", 500);
+      if (qr) ctx.drawImage(qr, 790, 230, 340, 340);
+      text("SCAN TO VERIFY", 960, 600, 22, "#76543D", 800);
+      text(`Blood Group: ${blood}`, 960, 670, 34, "#9B2C2C", 800);
+      text(`Valid Until: ${member.validDate || "N/A"}`, 960, 725, 28, "#2C2019", 500);
+      if (member.email) text(member.email, 960, 772, 24, "#635247", 500);
+      box(760, 830, 400, 2, "#76543D");
+      text("If found, please return to", 960, 868, 22, "#635247", 500);
+      text(brand, 960, 902, 24, "#3B271C");
+      text(site.email || "", 960, 980, 22, "#E5C295", 500);
+      box(639, 0, 2, 1010, "#BFAE98");
+      return c;
+    }
     async function renderIdCard(member, data, endpoint) {
       const cfg = (data && data.idCard) || {};
       const [template, photo, logo] = await Promise.all([
@@ -2023,6 +2064,7 @@
       ]);
       if (cfg.template && !template) throw new Error("ID card template could not be loaded. Check your connection and try again.");
       if (document.fonts && document.fonts.ready) await document.fonts.ready;
+      if (!template) return idBasicCard(member, data, photo, logo, idQrCanvas(idVerifyLink(member.uniqueId)));
       const W = template ? Math.max(640, template.width) : 640;
       const H = template ? Math.round(template.height * (W / template.width)) : 1010;
       const canvas = document.createElement("canvas");
@@ -2031,8 +2073,8 @@
       const suspended = member.status === "Suspended";
       const qr = idQrCanvas(idVerifyLink(member.uniqueId));
       const values = {
-        name: member.name, position: member.position, uniqueId: `ID: ${member.uniqueId}`,
-        validDate: `Valid Until: ${member.validDate || "N/A"}`, email: member.email || ""
+        name: member.name, position: member.position, uniqueId: `ID No.: ${member.uniqueId}`,
+        validDate: `Valid Until: ${member.validDate || "N/A"}`, email: member.email || "", bloodGroup: member.bloodGroup ? `Blood: ${member.bloodGroup}` : ""
       };
 
       if (template) {
@@ -2088,7 +2130,7 @@
     // Small one-page PDF, 54 mm wide (standard ID card width), no extra library needed.
     function idDownloadPdf(canvas, member) {
       const jpg = atob(canvas.toDataURL("image/jpeg", 0.95).split(",")[1]);
-      const pw = 153.07, ph = +(pw * canvas.height / canvas.width).toFixed(2);
+      const pw = canvas.dataset.sides === "2" ? 306.14 : 153.07, ph = +(pw * canvas.height / canvas.width).toFixed(2);
       const draw = `q ${pw} 0 0 ${ph} 0 0 cm /I Do Q`;
       const objs = [
         "<< /Type /Catalog /Pages 2 0 R >>",
@@ -2115,6 +2157,7 @@
         document.body.classList.remove("printing-card");
       };
       img.src = canvas.toDataURL("image/png");
+      if (canvas.dataset.sides === "2") img.style.width = "108mm";
       area.appendChild(img);
     }
 
