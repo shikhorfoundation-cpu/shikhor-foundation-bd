@@ -791,6 +791,21 @@
       .wa-float span.wa-label { display: none; }
       .wa-float { padding: 12px; border-radius: 50%; }
     }
+
+    .progress { height: 9px; border-radius: 99px; background: var(--sand-beige); overflow: hidden; margin: 0 0 5px; }
+    .progress div { height: 100%; background: linear-gradient(90deg, var(--warm-clay), var(--earth-brown)); }
+    .progress-text { font-size: 0.8rem; color: var(--muted); margin-bottom: 12px; }
+    .apply-input { width: 100%; font-family: inherit; margin-bottom: 8px; }
+    .fin-line { display: flex; justify-content: space-between; gap: 10px; padding: 6px 0; border-bottom: 1px solid var(--border); font-size: 0.9rem; }
+    .id-actions { display: flex; gap: 8px; justify-content: center; flex-wrap: wrap; margin-top: 12px; }
+
+    #idPrintArea { display: none; }
+    @media print {
+      body.printing-card > *:not(#idPrintArea) { display: none !important; }
+      body.printing-card { background: #fff; min-height: 0; }
+      body.printing-card #idPrintArea { display: block; }
+      #idPrintArea img { width: 54mm; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+    }
   </style>
 </head>
 <body>
@@ -987,6 +1002,23 @@
       <div id="teamGrid" class="grid-3"></div>
     </section>
 
+    <section id="financeSection" class="reveal" style="margin-bottom:52px;display:none;">
+      <div class="section-head">
+        <div class="section-eyebrow">Transparency</div>
+        <h2>Income &amp; Expense</h2>
+        <p id="finUpdated"></p>
+      </div>
+      <div class="stats-grid" style="grid-template-columns:repeat(auto-fit,minmax(200px,1fr));margin-bottom:20px;">
+        <div class="stat-card"><strong id="pubIncome"></strong><span>Total Income</span></div>
+        <div class="stat-card"><strong id="pubExpense"></strong><span>Total Expense</span></div>
+        <div class="stat-card"><strong id="pubBalance"></strong><span>Current Balance</span></div>
+      </div>
+      <div class="grid-2">
+        <div class="card"><h3>Income by Category</h3><div id="pubIncomeCats"></div></div>
+        <div class="card"><h3>Expense by Category</h3><div id="pubExpenseCats"></div></div>
+      </div>
+    </section>
+
     <section id="donate" class="reveal" style="margin-bottom:36px;">
       <div class="section-head">
         <div class="section-eyebrow">Contribution &amp; Benefits</div>
@@ -1110,6 +1142,17 @@
           <p style="font-size:0.88rem;color:var(--muted);margin-bottom:16px;">Fill out our official Google Form to apply. Once approved by Admin Studio, you will receive a Unique ID &amp; QR Identity Card.</p>
           <a id="modalJoinFormBtn" href="https://forms.gle/G841ht9aQ9ca1ja86" target="_blank" class="btn btn-gold">Open Registration Form</a>
         </div>
+        <form id="applyForm" class="card" style="margin-top:14px;">
+          <h3 style="margin-bottom:10px;">Or apply here as a volunteer</h3>
+          <input class="search-input apply-input" name="name" placeholder="Full name *" maxlength="80" required />
+          <input class="search-input apply-input" name="phone" type="tel" placeholder="Phone number *" maxlength="30" required />
+          <input class="search-input apply-input" name="email" type="email" placeholder="Email" maxlength="100" />
+          <input class="search-input apply-input" name="area" placeholder="Area / District" maxlength="120" />
+          <textarea class="search-input apply-input" name="message" rows="3" placeholder="Why do you want to join?" maxlength="600"></textarea>
+          <input name="website" tabindex="-1" autocomplete="off" style="position:absolute;left:-9999px;" aria-hidden="true" />
+          <button type="submit" class="btn btn-dark">Send Application</button>
+          <div id="applyStatus" style="font-size:0.86rem;margin-top:8px;" role="status"></div>
+        </form>
       </div>
     </div>
   </div>
@@ -1138,6 +1181,7 @@
     <span class="wa-label">WhatsApp</span>
   </a>
 
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
   <script>
     const STORAGE_KEY = "SHIKHOR_FULL_CMS_V2";
     const IDB_NAME = "ShikhorStudioDB";
@@ -1285,6 +1329,45 @@
       }[m]));
     }
 
+    function jsArg(v) { return esc(JSON.stringify(v ?? "")); }
+    const taka = (n) => "৳" + Number(n || 0).toLocaleString("en-IN");
+    function progressHtml(c) {
+      const goal = Number(c.goalAmount) || 0;
+      if (!goal) return "";
+      const raised = Number(c.raisedAmount) || 0;
+      const pct = Math.min(100, Math.round(raised / goal * 100));
+      return `<div class="progress"><div style="width:${pct}%"></div></div><div class="progress-text"><strong>${taka(raised)}</strong> raised of ${taka(goal)} (${pct}%)</div>`;
+    }
+    function pdfButton(n) {
+      return n.pdf && /^https:\/\//.test(n.pdf.url || "") ? `<a class="btn btn-outline btn-sm" href="${esc(n.pdf.url)}" target="_blank" rel="noopener">View PDF</a>` : "";
+    }
+    function renderFinanceSummary(f, show) {
+      document.getElementById("financeSection").style.display = f && show ? "block" : "none";
+      if (!f || !show) return;
+      document.getElementById("finUpdated").textContent = f.updatedAt ? `Latest entry: ${f.updatedAt.split("-").reverse().join("/")}` : "";
+      document.getElementById("pubIncome").textContent = taka(f.income);
+      document.getElementById("pubExpense").textContent = taka(f.expense);
+      document.getElementById("pubBalance").textContent = taka(f.balance);
+      const lines = (map) => Object.entries(map || {}).map(([k, v]) => `<div class="fin-line"><span>${esc(k)}</span><strong>${taka(v)}</strong></div>`).join("") || `<p style="color:var(--muted);">No entries yet.</p>`;
+      document.getElementById("pubIncomeCats").innerHTML = lines(f.incomeByCategory);
+      document.getElementById("pubExpenseCats").innerHTML = lines(f.expenseByCategory);
+    }
+
+    let verifiedCardMember = null;
+    async function publicCard(kind) {
+      const m = verifiedCardMember;
+      if (!m) return;
+      const status = document.getElementById("qrStatus");
+      status.textContent = "Making your ID card...";
+      try {
+        const canvas = await renderIdCard(m, activeData, activeData.site.syncEndpoint || DEFAULT_SYNC_ENDPOINT);
+        status.textContent = "";
+        if (kind === "png") idDownloadPng(canvas, m);
+        else if (kind === "pdf") idDownloadPdf(canvas, m);
+        else idPrint(canvas);
+      } catch (err) { status.textContent = err.message || "Could not make the card."; }
+    }
+
     function formatDisplayDate(raw) {
       const s = String(raw || "").trim();
       if (!s) return "";
@@ -1340,14 +1423,14 @@
       let photosHtml = "";
       if (imgs.length === 1) {
         photosHtml = `
-          <img class="modal-img" src="${esc(imgs[0])}" alt="${esc(n.title)}" style="cursor:pointer;" onclick="openImageModal(${JSON.stringify(imgs[0])}, ${JSON.stringify(n.title)}, ${JSON.stringify(n.category || 'Notice')}, ${idx})" onerror="this.style.display='none'" />
+          <img class="modal-img" src="${esc(imgs[0])}" alt="${esc(n.title)}" style="cursor:pointer;" onclick="openImageModal(${jsArg(imgs[0])}, ${jsArg(n.title)}, ${jsArg(n.category || 'Notice')}, ${idx})" onerror="this.style.display='none'" />
         `;
       } else if (imgs.length > 1) {
         photosHtml = `
           <div style="font-size:0.8rem;color:var(--muted);margin-bottom:8px;font-weight:600;">All ${imgs.length} Photos (Click any photo to view full size):</div>
           <div class="notice-modal-photos">
             ${imgs.map((src, i) => `
-              <div class="notice-modal-photo-card" onclick="openImageModal(${JSON.stringify(src)}, ${JSON.stringify(`${n.title} — Photo ${i + 1} of ${imgs.length}`)}, ${JSON.stringify(n.category || 'Notice')}, ${idx})">
+              <div class="notice-modal-photo-card" onclick="openImageModal(${jsArg(src)}, ${jsArg(`${n.title} — Photo ${i + 1} of ${imgs.length}`)}, ${jsArg(n.category || 'Notice')}, ${idx})">
                 <img src="${esc(src)}" alt="Photo ${i + 1}" onerror="this.parentElement.style.display='none'" />
                 <span class="notice-photo-badge">#${i + 1}</span>
               </div>
@@ -1363,6 +1446,7 @@
         <h3 style="font-size:1.35rem;margin-bottom:12px;">${esc(n.title)}</h3>
         ${photosHtml}
         <p style="margin:0;white-space:pre-line;">${esc(n.body)}</p>
+        ${n.pdf ? `<div style="margin-top:14px;">${pdfButton(n)}</div>` : ""}
       `;
       document.getElementById("infoModal").classList.add("open");
     }
@@ -1374,6 +1458,7 @@
         <span class="pill">${esc(c.status || "Active Fundraising")}</span>
         ${c.target ? `<span class="target-pill">${esc(c.target)}</span>` : ""}
         <h3 style="font-size:1.38rem;margin-bottom:12px;">${esc(c.subject)}</h3>
+        ${progressHtml(c)}
         ${c.image ? `<img class="modal-img" src="${esc(c.image)}" alt="${esc(c.subject)}" onerror="this.style.display='none'" />` : ""}
         <p style="margin:0 0 16px;white-space:pre-line;">${esc(c.desc)}</p>
         <a href="#donate" class="btn btn-dark" onclick="closeInfoModal()">Donate for This Campaign</a>
@@ -1432,6 +1517,7 @@
       const list = Array.isArray(activeData.verifiedMembers) ? activeData.verifiedMembers : [];
       const found = list.find((m) => String(m.uniqueId || "").trim().toUpperCase() === inputId);
 
+      verifiedCardMember = found && found.status !== "Suspended" ? found : null;
       if (found && found.status !== "Suspended") {
         box.innerHTML = `
           <div class="ver-result-card ok">
@@ -1444,6 +1530,11 @@
               ${found.email ? `<div><strong>Email:</strong> ${esc(found.email)}</div>` : ""}
               <div><strong>Valid Until:</strong> ${esc(found.validDate || "N/A")}</div>
             </div>
+            ${!activeData.idCard || activeData.idCard.allowPublicPrint !== false ? `<div class="id-actions">
+              <button type="button" class="btn btn-dark btn-sm" onclick="publicCard('print')">Print ID Card</button>
+              <button type="button" class="btn btn-outline btn-sm" onclick="publicCard('pdf')">Download PDF</button>
+              <button type="button" class="btn btn-outline btn-sm" onclick="publicCard('png')">Download PNG</button>
+            </div>` : ""}
           </div>
         `;
       } else {
@@ -1626,6 +1717,7 @@
             <p class="notice-card-excerpt">${esc(n.body)}</p>
             <div class="notice-card-footer">
               <button type="button" class="btn btn-dark btn-sm" onclick="openNoticeModal(${realIdx})">Read Full Notice${imgs.length > 1 ? ` (${imgs.length} Photos)` : ""}</button>
+              ${pdfButton(n)}
             </div>
           </div>
         `;
@@ -1650,7 +1742,7 @@
       const filtered = items.filter((g) => !selectedGalleryCat || (g.category || "Event") === selectedGalleryCat);
       document.getElementById("galleryGrid").innerHTML = filtered.map((g) => `
         <div class="card">
-          ${g.image ? `<img class="item-img" src="${esc(g.image)}" alt="" onclick="openImageModal(${JSON.stringify(g.image)}, ${JSON.stringify(g.title || "")}, ${JSON.stringify((g.category || "Event") + (g.date ? " • " + g.date : ""))})" onerror="this.style.display='none'" />` : ""}
+          ${g.image ? `<img class="item-img" src="${esc(g.image)}" alt="" onclick="openImageModal(${jsArg(g.image)}, ${jsArg(g.title || "")}, ${jsArg((g.category || "Event") + (g.date ? " • " + g.date : ""))})" onerror="this.style.display='none'" />` : ""}
           <span class="pill">${esc(g.category || "Event")}</span>
           <h3 style="font-size:1.08rem;margin-bottom:4px;">${esc(g.title)}</h3>
           <div style="font-size:0.8rem;color:var(--muted);">${esc(g.date || "")}</div>
@@ -1738,6 +1830,7 @@
             </div>
             <h3 class="notice-card-title">${esc(c.subject)}</h3>
             <p class="notice-card-excerpt">${esc(c.desc)}</p>
+            ${progressHtml(c)}
             <div class="notice-card-footer">
               <button type="button" class="btn btn-dark btn-sm" onclick="openCampaignModal(${idx})">Details</button>
               <a href="#donate" class="btn btn-gold btn-sm">Donate Now</a>
@@ -1756,6 +1849,7 @@
       document.getElementById("tickerTrack").innerHTML = `${tickerHtml} • ${tickerHtml}`;
 
       renderNoticesList(d);
+      renderFinanceSummary(d.financeSummary, site.showFinance);
 
       document.getElementById("showcaseHeading").textContent = site.showcaseHeading;
       document.getElementById("showcaseSub").textContent = site.showcaseSub;
@@ -1771,7 +1865,7 @@
         navProjLink.style.display = "inline-block";
         document.getElementById("projectsGrid").innerHTML = d.projects.map((p) => `
           <div class="card">
-            ${p.image ? `<img class="item-img" src="${esc(p.image)}" alt="" onclick="openImageModal(${JSON.stringify(p.image)}, ${JSON.stringify(p.title || "")}, ${JSON.stringify(p.desc || "")})" onerror="this.style.display='none'" />` : ""}
+            ${p.image ? `<img class="item-img" src="${esc(p.image)}" alt="" onclick="openImageModal(${jsArg(p.image)}, ${jsArg(p.title || "")}, ${jsArg(p.desc || "")})" onerror="this.style.display='none'" />` : ""}
             <span class="pill">${esc(p.status || "Active")}</span>
             <h3 style="font-size:1.12rem;margin-bottom:4px;">${esc(p.title)}</h3>
             <div style="font-size:0.8rem;color:var(--muted);margin-bottom:8px;">${esc(p.category || "")}${p.location ? " • " + esc(p.location) : ""}${p.beneficiaries ? " • " + esc(p.beneficiaries) : ""}</div>
@@ -1793,7 +1887,7 @@
 
       document.getElementById("teamGrid").innerHTML = (d.team || []).map((m) => `
         <div class="card team-card">
-          <img class="team-avatar" src="${esc(m.photo || "logo.png")}" alt="${esc(m.name || "")}" onclick="openImageModal(${JSON.stringify(m.photo || "logo.png")}, ${JSON.stringify(m.name || "")}, ${JSON.stringify(m.role || "")})" onerror="if(this.src.indexOf('logo.png')===-1){this.src='logo.png';}else{this.style.opacity='0.45';}" />
+          <img class="team-avatar" src="${esc(m.photo || "logo.png")}" alt="${esc(m.name || "")}" onclick="openImageModal(${jsArg(m.photo || "logo.png")}, ${jsArg(m.name || "")}, ${jsArg(m.role || "")})" onerror="if(this.src.indexOf('logo.png')===-1){this.src='logo.png';}else{this.style.opacity='0.45';}" />
           <h3 style="font-size:1.06rem;margin-bottom:4px;">${esc(m.name)}</h3>
           <div style="font-size:0.85rem;color:var(--muted);">${esc(m.role)}</div>
         </div>
@@ -1858,6 +1952,190 @@
 
     document.getElementById("chatToggleBtn").addEventListener("click", () => {
       document.getElementById("chatBox").classList.toggle("open");
+    });
+
+    /* ================= ID CARD RENDERER (same code on website and admin) ================= */
+    const ID_FIELD_DEFAULTS = {
+      photo: { x: 31, y: 22, w: 38, h: 24, show: true },
+      name: { x: 50, y: 53, size: 6, color: "#3B271C", show: true },
+      position: { x: 50, y: 59, size: 4, color: "#76543D", show: true },
+      uniqueId: { x: 50, y: 65, size: 4, color: "#2C2019", show: true },
+      validDate: { x: 50, y: 70, size: 3.4, color: "#2C2019", show: true },
+      email: { x: 50, y: 74, size: 3, color: "#635247", show: false },
+      qr: { x: 37, y: 77, w: 26, show: true }
+    };
+    function idFields(cfg) {
+      const out = {};
+      Object.keys(ID_FIELD_DEFAULTS).forEach((k) => { out[k] = { ...ID_FIELD_DEFAULTS[k], ...((cfg && cfg.fields && cfg.fields[k]) || {}) }; });
+      return out;
+    }
+    async function idLoadImage(src, endpoint) {
+      if (!src) return null;
+      let url = src;
+      const m = String(src).match(/drive\.google\.com\/.*[?&]id=([\w-]+)/);
+      if (m && endpoint) {
+        try {
+          const res = await fetch(`${endpoint}${endpoint.includes("?") ? "&" : "?"}action=image&id=${m[1]}`);
+          const out = await res.json();
+          if (out && out.dataUrl) url = out.dataUrl;
+        } catch (_) {}
+      }
+      return new Promise((resolve) => {
+        const img = new Image();
+        img.crossOrigin = "anonymous";
+        img.onload = () => resolve(img);
+        img.onerror = () => resolve(null);
+        img.src = url;
+      });
+    }
+    function idQrCanvas(text) {
+      if (typeof QRCode === "undefined") return null;
+      const holder = document.createElement("div");
+      new QRCode(holder, { text, width: 512, height: 512, colorDark: "#261810", colorLight: "#ffffff", correctLevel: QRCode.CorrectLevel.H });
+      return holder.querySelector("canvas");
+    }
+    function idVerifyLink(uniqueId) {
+      const u = new URL("index.html", window.location.href);
+      u.search = ""; u.hash = "";
+      u.searchParams.set("verify", String(uniqueId || "").trim());
+      return u.href;
+    }
+    function idCover(ctx, img, x, y, w, h) {
+      const scale = Math.max(w / img.width, h / img.height);
+      const sw = w / scale, sh = h / scale;
+      ctx.drawImage(img, (img.width - sw) / 2, (img.height - sh) / 2, sw, sh, x, y, w, h);
+    }
+    function idText(ctx, text, x, y, px, color, weight, maxWidth) {
+      ctx.fillStyle = color;
+      ctx.textAlign = "center";
+      ctx.textBaseline = "middle";
+      let size = px;
+      do { ctx.font = `${weight} ${size}px Inter, 'Hind Siliguri', sans-serif`; size -= 1; }
+      while (ctx.measureText(text).width > maxWidth && size > 8);
+      ctx.fillText(text, x, y);
+    }
+    async function renderIdCard(member, data, endpoint) {
+      const cfg = (data && data.idCard) || {};
+      const [template, photo, logo] = await Promise.all([
+        idLoadImage(cfg.template, endpoint),
+        idLoadImage(member.photo || "logo.png", endpoint),
+        idLoadImage((data.site && data.site.heroLogo) || "logo.png", endpoint)
+      ]);
+      if (cfg.template && !template) throw new Error("ID card template could not be loaded. Check your connection and try again.");
+      if (document.fonts && document.fonts.ready) await document.fonts.ready;
+      const W = template ? Math.max(640, template.width) : 640;
+      const H = template ? Math.round(template.height * (W / template.width)) : 1010;
+      const canvas = document.createElement("canvas");
+      canvas.width = W; canvas.height = H;
+      const ctx = canvas.getContext("2d");
+      const suspended = member.status === "Suspended";
+      const qr = idQrCanvas(idVerifyLink(member.uniqueId));
+      const values = {
+        name: member.name, position: member.position, uniqueId: `ID: ${member.uniqueId}`,
+        validDate: `Valid Until: ${member.validDate || "N/A"}`, email: member.email || ""
+      };
+
+      if (template) {
+        const f = idFields(cfg);
+        ctx.drawImage(template, 0, 0, W, H);
+        if (f.photo.show && photo) idCover(ctx, photo, W * f.photo.x / 100, H * f.photo.y / 100, W * f.photo.w / 100, H * f.photo.h / 100);
+        Object.keys(values).forEach((k) => {
+          if (f[k].show && values[k]) idText(ctx, values[k], W * f[k].x / 100, H * f[k].y / 100, W * f[k].size / 100, f[k].color, 700, W * 0.92);
+        });
+        if (f.qr.show && qr) {
+          const size = W * f.qr.w / 100, x = W * f.qr.x / 100, y = H * f.qr.y / 100;
+          ctx.fillStyle = "#fff"; ctx.fillRect(x - 6, y - 6, size + 12, size + 12);
+          ctx.drawImage(qr, x, y, size, size);
+        }
+        if (suspended) idText(ctx, "SUSPENDED", W / 2, H / 2, W * 0.14, "#9B2C2C", 800, W * 0.9);
+        return canvas;
+      }
+
+      // Default design (matches the website theme)
+      ctx.fillStyle = "#fff"; ctx.fillRect(0, 0, W, H);
+      const grad = ctx.createLinearGradient(0, 0, 0, 280);
+      grad.addColorStop(0, "#261810"); grad.addColorStop(1, "#3B271C");
+      ctx.fillStyle = grad; ctx.fillRect(0, 0, W, 280);
+      ctx.strokeStyle = "#B6885A"; ctx.lineWidth = 8; ctx.strokeRect(4, 4, W - 8, H - 8);
+      idText(ctx, (data.site && data.site.brandName) || "SHIKHOR FOUNDATION", W / 2, 70, 34, "#E5C295", 700, W - 60);
+      idText(ctx, "Official Member Identity Card", W / 2, 115, 20, "#FFFFFF", 500, W - 60);
+      ctx.save();
+      ctx.beginPath(); ctx.arc(W / 2, 270, 112, 0, Math.PI * 2); ctx.closePath();
+      ctx.fillStyle = "#F6F1E7"; ctx.fill(); ctx.clip();
+      const pic = photo || logo;
+      if (pic) idCover(ctx, pic, W / 2 - 112, 158, 224, 224);
+      ctx.restore();
+      ctx.beginPath(); ctx.arc(W / 2, 270, 112, 0, Math.PI * 2); ctx.strokeStyle = "#E5C295"; ctx.lineWidth = 8; ctx.stroke();
+      idText(ctx, values.name, W / 2, 430, 42, "#3B271C", 700, W - 60);
+      idText(ctx, values.position, W / 2, 478, 26, "#76543D", 700, W - 60);
+      ctx.fillStyle = suspended ? "#FDECEC" : "#E2F1E8"; ctx.fillRect(W / 2 - 190, 510, 380, 46);
+      idText(ctx, suspended ? "NOT VERIFIED / SUSPENDED" : "✓ VERIFIED MEMBER", W / 2, 534, 22, suspended ? "#9B2C2C" : "#256341", 700, 360);
+      idText(ctx, values.uniqueId, W / 2, 590, 26, "#2C2019", 700, W - 60);
+      if (values.email) idText(ctx, values.email, W / 2, 628, 22, "#635247", 500, W - 60);
+      idText(ctx, values.validDate, W / 2, 664, 22, "#2C2019", 500, W - 60);
+      if (qr) ctx.drawImage(qr, W / 2 - 130, 695, 260, 260);
+      idText(ctx, "SCAN TO VERIFY", W / 2, 980, 18, "#76543D", 800, W - 60);
+      return canvas;
+    }
+    function idFileName(member, ext) { return `ID-${String(member.uniqueId || "card").replace(/[^\w-]/g, "_")}.${ext}`; }
+    function idSave(blob, name) {
+      const a = document.createElement("a");
+      a.href = URL.createObjectURL(blob); a.download = name;
+      document.body.appendChild(a); a.click(); a.remove();
+      setTimeout(() => URL.revokeObjectURL(a.href), 2000);
+    }
+    function idDownloadPng(canvas, member) { canvas.toBlob((b) => idSave(b, idFileName(member, "png")), "image/png"); }
+    // Small one-page PDF, 54 mm wide (standard ID card width), no extra library needed.
+    function idDownloadPdf(canvas, member) {
+      const jpg = atob(canvas.toDataURL("image/jpeg", 0.95).split(",")[1]);
+      const pw = 153.07, ph = +(pw * canvas.height / canvas.width).toFixed(2);
+      const draw = `q ${pw} 0 0 ${ph} 0 0 cm /I Do Q`;
+      const objs = [
+        "<< /Type /Catalog /Pages 2 0 R >>",
+        "<< /Type /Pages /Kids [3 0 R] /Count 1 >>",
+        `<< /Type /Page /Parent 2 0 R /MediaBox [0 0 ${pw} ${ph}] /Resources << /XObject << /I 4 0 R >> >> /Contents 5 0 R >>`,
+        `<< /Type /XObject /Subtype /Image /Width ${canvas.width} /Height ${canvas.height} /ColorSpace /DeviceRGB /BitsPerComponent 8 /Filter /DCTDecode /Length ${jpg.length} >>\nstream\n${jpg}\nendstream`,
+        `<< /Length ${draw.length} >>\nstream\n${draw}\nendstream`
+      ];
+      let pdf = "%PDF-1.4\n";
+      const offsets = objs.map((o, i) => { const at = pdf.length; pdf += `${i + 1} 0 obj\n${o}\nendobj\n`; return at; });
+      const xref = pdf.length;
+      pdf += `xref\n0 ${objs.length + 1}\n0000000000 65535 f \n` + offsets.map((o) => String(o).padStart(10, "0") + " 00000 n \n").join("");
+      pdf += `trailer\n<< /Size ${objs.length + 1} /Root 1 0 R >>\nstartxref\n${xref}\n%%EOF`;
+      idSave(new Blob([Uint8Array.from(pdf, (c) => c.charCodeAt(0))], { type: "application/pdf" }), idFileName(member, "pdf"));
+    }
+    function idPrint(canvas) {
+      let area = document.getElementById("idPrintArea");
+      if (!area) { area = document.createElement("div"); area.id = "idPrintArea"; document.body.appendChild(area); }
+      area.innerHTML = "";
+      const img = new Image();
+      img.onload = () => {
+        document.body.classList.add("printing-card");
+        window.print();
+        document.body.classList.remove("printing-card");
+      };
+      img.src = canvas.toDataURL("image/png");
+      area.appendChild(img);
+    }
+
+    document.getElementById("applyForm").addEventListener("submit", async (e) => {
+      e.preventDefault();
+      const form = e.target, button = form.querySelector("button"), status = document.getElementById("applyStatus");
+      button.disabled = true;
+      status.textContent = "Sending...";
+      try {
+        const res = await fetch(activeData.site.syncEndpoint || DEFAULT_SYNC_ENDPOINT, {
+          method: "POST",
+          headers: { "Content-Type": "text/plain;charset=utf-8" },
+          body: JSON.stringify({ action: "apply", ...Object.fromEntries(new FormData(form)) })
+        });
+        const out = await res.json();
+        status.textContent = out.ok ? "Thank you! Your application was received." : (out.error || "Could not send. Please try again.");
+        if (out.ok) form.reset();
+      } catch (_) {
+        status.textContent = "Could not send. Check your internet and try again.";
+      }
+      button.disabled = false;
     });
 
     (async function bootSite() {
