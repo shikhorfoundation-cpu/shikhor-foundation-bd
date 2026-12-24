@@ -924,6 +924,7 @@
               <div class="grid-2">
                 <div class="form-row"><label>Name *</label><input class="input" id="teamName" required /></div>
                 <div class="form-row"><label>Designation *</label><input class="input" id="teamRole" required /></div>
+<div class="form-row"><label>Blood Group *</label><select class="select" id="teamBlood" required><option value="">-- Select Blood Group --</option><option value="A+">A+</option><option value="A-">A-</option><option value="B+">B+</option><option value="B-">B-</option><option value="AB+">AB+</option><option value="AB-">AB-</option><option value="O+">O+</option><option value="O-">O-</option><option value="Bombay (Oh+)">Bombay (Oh+)</option><option value="Bombay (Oh-)">Bombay (Oh-)</option></select></div>
               </div>
               <div class="form-row">
                 <label>Member Photo (Any Image File, URL, or Path)</label>
@@ -1013,13 +1014,13 @@
         <section id="f-verify" class="folder-panel">
           <div class="card">
             <h2>13. Member Verification &amp; ID Card Manager</h2>
-            <p style="font-size:0.86rem;color:var(--muted);margin-top:-6px;margin-bottom:16px;">Create official Member Unique IDs with QR codes. Visitors can verify members by ID or QR scan directly on the live website.</p>
+            <p style="font-size:0.86rem;color:var(--muted);margin-top:-6px;margin-bottom:16px;">Create official Member ID Numbers with QR codes. Visitors can verify members by ID or QR scan directly on the live website.</p>
             <form id="verifyForm">
               <input type="hidden" id="verEditId" />
               <div class="grid-3">
                 <div class="form-row">
-                  <label>Unique ID *</label>
-                  <input class="input" id="verUniqueId" placeholder="e.g. SF-2026-0001" required />
+                  <label>ID No. *</label>
+                  <input class="input" id="verUniqueId" placeholder="Leave blank for automatic ID" />
                 </div>
                 <div class="form-row">
                   <label>Full Name *</label>
@@ -1029,6 +1030,10 @@
                   <label>Position / Role *</label>
                   <input class="input" id="verPosition" placeholder="e.g. Executive Member" required />
                 </div>
+<div class="form-row"><label>Department</label><input class="input" id="verDept" /></div>
+<div class="form-row"><label>Contact Number</label><input class="input" id="verContact" /></div>
+<div class="form-row"><label>Signature Image URL</label><input class="input" id="verSign" /></div>
+<div class="form-row"><label>Blood Group *</label><select class="select" id="verBlood" required><option value="">-- Select Blood Group --</option><option value="A+">A+</option><option value="A-">A-</option><option value="B+">B+</option><option value="B-">B-</option><option value="AB+">AB+</option><option value="AB-">AB-</option><option value="O+">O+</option><option value="O-">O-</option><option value="Bombay (Oh+)">Bombay (Oh+)</option><option value="Bombay (Oh-)">Bombay (Oh-)</option></select></div>
               </div>
               <div class="grid-3">
                 <div class="form-row">
@@ -1042,7 +1047,7 @@
                 <div class="form-row">
                   <label>Verification Status *</label>
                   <select class="select" id="verStatus">
-                    <option value="Verified">Verified</option>
+                    <option value="Verified">Verified</option><option value="Inactive">Inactive</option>
                     <option value="Suspended">Suspended / Invalid</option>
                   </select>
                 </div>
@@ -1196,7 +1201,7 @@
               <div id="idPreview"></div>
               <div id="idFieldsBox" style="display:none;">
                 <div class="form-row"><label>Choose an item, then tap the preview to place it</label>
-                  <select class="select" id="idPlaceField"><option value="photo">Photo</option><option value="name">Name</option><option value="position">Position</option><option value="uniqueId">Member ID</option><option value="validDate">Valid Until</option><option value="email">Email</option><option value="qr">QR Code</option></select>
+                  <select class="select" id="idPlaceField"><option value="photo">Photo</option><option value="name">Name</option><option value="position">Position</option><option value="bloodGroup">Blood Group</option><option value="uniqueId">Member ID</option><option value="validDate">Valid Until</option><option value="email">Email</option><option value="qr">QR Code</option></select>
                 </div>
                 <div class="table-scroll form-row"><table class="field-table">
                   <thead><tr><th>Show</th><th>Left %</th><th>Top %</th><th>Width %</th><th>Height %</th><th>Text size</th><th>Color</th></tr></thead>
@@ -1231,6 +1236,7 @@
       <div style="display:flex;gap:8px;justify-content:center;flex-wrap:wrap;margin-top:10px;">
         <button type="button" class="btn btn-primary btn-sm" onclick="memberCard('print')">Print ID Card</button>
         <button type="button" class="btn btn-primary btn-sm" onclick="memberCard('png')">Download Card PNG</button>
+        <button type="button" class="btn btn-primary btn-sm" onclick="memberCard('jpg')">Download Card JPG</button>
         <button type="button" class="btn btn-primary btn-sm" onclick="memberCard('pdf')">Download Card PDF</button>
         <button type="button" class="btn btn-accent btn-sm" onclick="downloadMemberQr()">Download QR PNG</button>
         <button type="button" class="btn btn-outline btn-sm" onclick="copyMemberVerifyLink()">Copy Verify Link</button>
@@ -1243,6 +1249,7 @@
   <div class="toast-bar" id="toastBar">Saved permanently!</div>
 
   <script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
+  <script src="id-card-engine.js"></script>
   <script>
     const STORAGE_KEY = "SHIKHOR_FULL_CMS_V2";
     const SESSION_KEY = "SHIKHOR_ADMIN_TAB_SESSION";
@@ -2465,12 +2472,12 @@
 
     function renderTeam() {
       const q = (document.getElementById("searchTeamInput").value || "").toLowerCase();
-      const list = cmsData.team.filter((m) => !q || `${m.name} ${m.role}`.toLowerCase().includes(q));
+      const list = cmsData.team.filter((m) => !q || `${m.name} ${m.role} ${m.bloodGroup || ""}`.toLowerCase().includes(q));
       document.getElementById("listTeam").innerHTML = list.map((m) => `
         <div class="list-row">
           <div class="row-left">
             <img class="row-avatar" src="${esc(m.photo || "logo.png")}" alt="" onerror="this.style.opacity='0.35'" />
-            <div><strong>${esc(m.name)}</strong><div style="font-size:0.83rem;color:var(--muted);">${esc(m.role)}</div></div>
+            <div><strong>${esc(m.name)}</strong><div style="font-size:0.83rem;color:var(--muted);">${esc(m.role)}${m.bloodGroup ? " • Blood: " + esc(m.bloodGroup) : ""}</div></div>
           </div>
           <div style="display:flex;gap:6px;">
             <button type="button" class="btn btn-outline btn-sm" onclick="moveCmsItem('team', cmsData.team.findIndex((x) => x.id === '${m.id}'), -1)" ${cmsData.team.findIndex((x) => x.id === m.id) === 0 ? "disabled" : ""}>Up</button>
@@ -2487,6 +2494,7 @@
       if (!m) return;
       document.getElementById("teamEditId").value = m.id;
       document.getElementById("teamName").value = m.name;
+      document.getElementById("teamBlood").value = m.bloodGroup || "";
       document.getElementById("teamRole").value = m.role;
       document.getElementById("teamPhotoData").value = m.photo || "";
       document.getElementById("prevTeamPhoto").src = m.photo || "logo.png";
@@ -2501,12 +2509,13 @@
       const editId = document.getElementById("teamEditId").value;
       const name = document.getElementById("teamName").value.trim();
       const role = document.getElementById("teamRole").value.trim();
+      const bloodGroup = document.getElementById("teamBlood").value;
       const photo = document.getElementById("teamPhotoData").value.trim() || "logo.png";
 
       if (editId) {
         const m = cmsData.team.find((x) => x.id === editId);
-        if (m) { m.name = name; m.role = role; m.photo = photo; }
-      } else cmsData.team.push({ id: "tm-" + Date.now(), name, role, photo });
+        if (m) { m.name = name; m.role = role; m.photo = photo; m.bloodGroup = bloodGroup; }
+      } else cmsData.team.push({ id: "tm-" + Date.now(), name, role, photo, bloodGroup });
       document.getElementById("teamEditId").value = "";
       document.getElementById("prevTeamPhoto").src = "logo.png";
       document.getElementById("prevTeamPhoto").style.opacity = "0.35";
@@ -2615,7 +2624,7 @@
     function renderVerifyList() {
       const list = cmsData.verifiedMembers || [];
       const q = (document.getElementById("searchVerifyInput").value || "").toLowerCase();
-      const filtered = list.filter((m) => !q || `${m.uniqueId} ${m.name} ${m.position} ${m.email || ""}`.toLowerCase().includes(q));
+      const filtered = list.filter((m) => !q || `${m.uniqueId} ${m.name} ${m.position} ${m.email || ""} ${m.bloodGroup || ""}`.toLowerCase().includes(q));
       document.getElementById("listVerify").innerHTML = filtered.map((m) => `
         <div class="list-row">
           <div class="row-left">
@@ -2624,7 +2633,7 @@
               <strong>${esc(m.name)}</strong>
               <span class="admin-no-pill">${esc(m.uniqueId)}</span>
               <span class="cat-pill ${m.status === "Suspended" ? "status-suspended" : "status-verified"}">${esc(m.status || "Verified")}</span>
-              <div style="font-size:0.82rem;color:var(--muted);">${esc(m.position)}${m.email ? " • " + esc(m.email) : ""} • Valid: ${esc(m.validDate || "N/A")}</div>
+              <div style="font-size:0.82rem;color:var(--muted);">${esc(m.position)}${m.bloodGroup ? " • Blood: " + esc(m.bloodGroup) : ""}${m.email ? " • " + esc(m.email) : ""} • Valid: ${esc(m.validDate || "N/A")}</div>
             </div>
           </div>
           <div style="display:flex;gap:6px;flex-wrap:wrap;">
@@ -2645,6 +2654,8 @@
       document.getElementById("verName").value = m.name || "";
       document.getElementById("verPosition").value = m.position || "";
       document.getElementById("verEmail").value = m.email || "";
+      document.getElementById("verBlood").value = m.bloodGroup || "";
+      $id("verDept").value = m.department || ""; $id("verContact").value = m.contact || ""; $id("verSign").value = m.signature || "";
       document.getElementById("verValidDate").value = m.validDate || "";
       document.getElementById("verStatus").value = m.status || "Verified";
       document.getElementById("verPhotoData").value = m.photo || "";
@@ -2661,6 +2672,7 @@
     let currentMemberQrCanvas = null;
 
     function buildMemberVerifyLink(uniqueId) {
+      if (window.ShikhorIdEngine) return ShikhorIdEngine.buildVerifyUrl(uniqueId);
       const liveUrl = new URL("index.html", window.location.href);
       liveUrl.search = "";
       liveUrl.hash = "";
@@ -2758,7 +2770,8 @@
             ${m.status === "Suspended" ? "NOT VERIFIED / SUSPENDED" : "✓ VERIFIED MEMBER"}
           </div>
           <div style="margin-top:10px;font-size:0.82rem;line-height:1.6;">
-            <div><strong>ID:</strong> ${esc(m.uniqueId)}</div>
+            <div><strong>ID No.:</strong> ${esc(m.uniqueId)}</div>
+            ${m.bloodGroup ? `<div><strong>Blood Group:</strong> ${esc(m.bloodGroup)}</div>` : ""}
             ${m.email ? `<div><strong>Email:</strong> ${esc(m.email)}</div>` : ""}
             <div><strong>Valid Until:</strong> ${esc(m.validDate || "N/A")}</div>
           </div>
@@ -2769,10 +2782,32 @@
       document.getElementById("idCardModal").classList.add("open");
       currentCardMember = m;
       renderBrandedMemberQr(currentMemberVerifyLink);
-      if (cmsData.idCard && cmsData.idCard.template) showTemplateCard(m);
+      if (window.ShikhorIdEngine) showEngineCard(m); else showTemplateCard(m);
     };
 
     let currentCardMember = null;
+    async function showEngineCard(m) {
+      const { front, back } = await ShikhorIdEngine.renderBothSides(m, cmsData, endpointUrl());
+      if (currentCardMember !== m) return;
+      const box = document.getElementById("idCardContent");
+      box.querySelector(".id-card-preview").style.display = "none";
+      [front.canvas, back.canvas].forEach((c) => { c.className = "id-canvas"; box.appendChild(c); });
+    }
+    async function engineCard(m, kind) {
+      const E = ShikhorIdEngine;
+      try {
+        const { front, back } = await E.renderBothSides(m, cmsData, endpointUrl());
+        const name = String(m.uniqueId).replace(/[^\w-]/g, "_");
+        if (kind === "pdf") return E.downloadBlob(E.buildMultiPagePdfBlob([front, back]), `ID-${name}.pdf`);
+        if (kind === "print") {
+          const url = URL.createObjectURL(E.buildMultiPagePdfBlob([front, back]));
+          return void window.open(url, "_blank");
+        }
+        for (const [side, s] of [["front", front], ["back", back]]) {
+          E.downloadBlob(await E.canvasToBlob(s.canvas, kind === "jpg" ? "image/jpeg" : "image/png"), `ID-${name}-${side}.${kind}`);
+        }
+      } catch (err) { showToast(err.message || "Could not make the card."); }
+    }
     async function showTemplateCard(m) {
       const box = document.getElementById("idCardContent");
       const wait = document.createElement("p");
@@ -2789,6 +2824,7 @@
     window.memberCard = async (kind) => {
       const m = currentCardMember;
       if (!m) return;
+      if (window.ShikhorIdEngine) return engineCard(m, kind);
       try {
         const canvas = await renderIdCard(m, cmsData, endpointUrl());
         if (kind === "png") idDownloadPng(canvas, m);
@@ -2805,13 +2841,23 @@
       e.preventDefault();
       if (!Array.isArray(cmsData.verifiedMembers)) cmsData.verifiedMembers = [];
       const editId = document.getElementById("verEditId").value;
-      const uniqueId = document.getElementById("verUniqueId").value.trim().toUpperCase();
+      let uniqueId = document.getElementById("verUniqueId").value.trim().toUpperCase();
+      // New members always get a server-issued number; custom non-SF IDs are kept.
+      if (!uniqueId || (!editId && /^SF-\d{4}-\d+$/.test(uniqueId))) {
+        const out = await api({ action: "reserveId" }).catch(() => null);
+        if (!out || !out.ok) return showToast("Could not get a new ID. Please try again.");
+        uniqueId = out.uniqueId;
+      }
       const obj = {
         id: editId || ("ver-" + Date.now()),
         uniqueId,
         name: document.getElementById("verName").value.trim(),
         position: document.getElementById("verPosition").value.trim(),
         email: document.getElementById("verEmail").value.trim(),
+        bloodGroup: document.getElementById("verBlood").value,
+        department: $id("verDept").value.trim(),
+        contact: $id("verContact").value.trim(),
+        signature: $id("verSign").value.trim(),
         validDate: document.getElementById("verValidDate").value.trim(),
         status: document.getElementById("verStatus").value || "Verified",
         photo: document.getElementById("verPhotoData").value.trim() || "logo.png"
@@ -2952,6 +2998,7 @@
 
     /* ================= ID CARD RENDERER (same code on website and admin) ================= */
     const ID_FIELD_DEFAULTS = {
+      bloodGroup: { x: 50, y: 64, size: 4, color: "#9B2C2C", show: true },
       photo: { x: 31, y: 22, w: 38, h: 24, show: true },
       name: { x: 50, y: 53, size: 6, color: "#3B271C", show: true },
       position: { x: 50, y: 59, size: 4, color: "#76543D", show: true },
@@ -3010,6 +3057,43 @@
       while (ctx.measureText(text).width > maxWidth && size > 8);
       ctx.fillText(text, x, y);
     }
+    function idBasicCard(member, data, photo, logo, qr) {
+      const c = document.createElement("canvas"); c.width = 1280; c.height = 1010; c.dataset.sides = "2";
+      const ctx = c.getContext("2d"), site = (data && data.site) || {}, brand = site.brandName || "SHIKHOR FOUNDATION";
+      const box = (x, y, w, h, color) => { ctx.fillStyle = color; ctx.fillRect(x, y, w, h); };
+      const text = (t, x, y, px, color, weight) => idText(ctx, t, x, y, px, color, weight || 700, 560);
+      const bad = member.status === "Suspended", blood = member.bloodGroup || "N/A";
+      box(0, 0, 1280, 1010, "#FBF6EE");
+      [0, 640].forEach((x) => { box(x, 0, 640, 180, "#3B271C"); box(x, 180, 640, 10, "#E5C295"); box(x, 950, 640, 60, "#3B271C"); });
+      /* front */
+      if (logo) ctx.drawImage(logo, 275, 18, 90, 90);
+      text(brand, 320, 132, 36, "#E5C295");
+      text("Official Member Identity Card", 320, 165, 20, "#FFFFFF", 500);
+      box(185, 222, 270, 320, "#E5C295");
+      if (photo) idCover(ctx, photo, 193, 230, 254, 304);
+      text(member.name || "", 320, 600, 44, "#3B271C");
+      text(member.position || "", 320, 652, 28, "#76543D");
+      text(`ID No.: ${member.uniqueId}`, 320, 720, 30, "#2C2019");
+      box(190, 765, 260, 70, "#9B2C2C");
+      text(`Blood: ${blood}`, 320, 801, 32, "#FFFFFF", 800);
+      box(100, 870, 440, 52, bad ? "#FDECEC" : "#E2F1E8");
+      text(bad ? "NOT VERIFIED / SUSPENDED" : "✓ VERIFIED MEMBER", 320, 897, 24, bad ? "#9B2C2C" : "#256341");
+      text(site.tagline || "", 320, 980, 22, "#E5C295", 500);
+      /* back */
+      text(brand, 960, 75, 36, "#E5C295");
+      text("Member Verification", 960, 130, 24, "#FFFFFF", 500);
+      if (qr) ctx.drawImage(qr, 790, 230, 340, 340);
+      text("SCAN TO VERIFY", 960, 600, 22, "#76543D", 800);
+      text(`Blood Group: ${blood}`, 960, 670, 34, "#9B2C2C", 800);
+      text(`Valid Until: ${member.validDate || "N/A"}`, 960, 725, 28, "#2C2019", 500);
+      if (member.email) text(member.email, 960, 772, 24, "#635247", 500);
+      box(760, 830, 400, 2, "#76543D");
+      text("If found, please return to", 960, 868, 22, "#635247", 500);
+      text(brand, 960, 902, 24, "#3B271C");
+      text(site.email || "", 960, 980, 22, "#E5C295", 500);
+      box(639, 0, 2, 1010, "#BFAE98");
+      return c;
+    }
     async function renderIdCard(member, data, endpoint) {
       const cfg = (data && data.idCard) || {};
       const [template, photo, logo] = await Promise.all([
@@ -3019,6 +3103,7 @@
       ]);
       if (cfg.template && !template) throw new Error("ID card template could not be loaded. Check your connection and try again.");
       if (document.fonts && document.fonts.ready) await document.fonts.ready;
+      if (!template) return idBasicCard(member, data, photo, logo, idQrCanvas(idVerifyLink(member.uniqueId)));
       const W = template ? Math.max(640, template.width) : 640;
       const H = template ? Math.round(template.height * (W / template.width)) : 1010;
       const canvas = document.createElement("canvas");
@@ -3027,8 +3112,8 @@
       const suspended = member.status === "Suspended";
       const qr = idQrCanvas(idVerifyLink(member.uniqueId));
       const values = {
-        name: member.name, position: member.position, uniqueId: `ID: ${member.uniqueId}`,
-        validDate: `Valid Until: ${member.validDate || "N/A"}`, email: member.email || ""
+        name: member.name, position: member.position, uniqueId: `ID No.: ${member.uniqueId}`,
+        validDate: `Valid Until: ${member.validDate || "N/A"}`, email: member.email || "", bloodGroup: member.bloodGroup ? `Blood: ${member.bloodGroup}` : ""
       };
 
       if (template) {
@@ -3084,7 +3169,7 @@
     // Small one-page PDF, 54 mm wide (standard ID card width), no extra library needed.
     function idDownloadPdf(canvas, member) {
       const jpg = atob(canvas.toDataURL("image/jpeg", 0.95).split(",")[1]);
-      const pw = 153.07, ph = +(pw * canvas.height / canvas.width).toFixed(2);
+      const pw = canvas.dataset.sides === "2" ? 306.14 : 153.07, ph = +(pw * canvas.height / canvas.width).toFixed(2);
       const draw = `q ${pw} 0 0 ${ph} 0 0 cm /I Do Q`;
       const objs = [
         "<< /Type /Catalog /Pages 2 0 R >>",
@@ -3111,6 +3196,7 @@
         document.body.classList.remove("printing-card");
       };
       img.src = canvas.toDataURL("image/png");
+      if (canvas.dataset.sides === "2") img.style.width = "108mm";
       area.appendChild(img);
     }
 
@@ -3299,7 +3385,7 @@
         <div class="list-row">
           <div><strong>${esc(a.name)}</strong>
             <span class="cat-pill ${a.status === "Approved" ? "status-verified" : a.status === "Rejected" ? "status-suspended" : ""}">${esc(a.status)}</span>
-            <div style="font-size:0.82rem;color:var(--muted);">${esc(a.phone)}${a.email ? " • " + esc(a.email) : ""}${a.area ? " • " + esc(a.area) : ""} • ${esc(new Date(a.at).toLocaleDateString("en-GB"))}</div>
+            <div style="font-size:0.82rem;color:var(--muted);">${esc(a.phone)}${a.bloodGroup ? " • Blood: " + esc(a.bloodGroup) : ""}${a.email ? " • " + esc(a.email) : ""}${a.area ? " • " + esc(a.area) : ""} • ${esc(new Date(a.at).toLocaleDateString("en-GB"))}</div>
             ${a.message ? `<div style="font-size:0.85rem;margin-top:4px;">${esc(a.message)}</div>` : ""}</div>
           <div style="display:flex;gap:6px;flex-wrap:wrap;">
             <button type="button" class="btn btn-accent btn-sm" onclick="approveApplication('${a.id}')">Approve &amp; Make ID</button>
@@ -3322,6 +3408,7 @@
       $id("verifyForm").reset(); $id("verEditId").value = "";
       $id("verPhotoData").value = "";
       $id("verUniqueId").value = nextMemberId();
+      $id("verBlood").value = a.bloodGroup || "";
       $id("verName").value = a.name; $id("verEmail").value = a.email;
       $id("verPosition").value = "Volunteer";
       $id("verValidDate").value = `31/12/${new Date().getFullYear() + 1}`;
@@ -3361,7 +3448,7 @@
     $id("btnRefreshLog").addEventListener("click", refreshPrivate);
 
     /* ---------- ID card template ---------- */
-    const ID_FIELD_LABELS = { photo: "Photo", name: "Name", position: "Position", uniqueId: "Member ID", validDate: "Valid Until", email: "Email", qr: "QR Code" };
+    const ID_FIELD_LABELS = { bloodGroup: "Blood Group", photo: "Photo", name: "Name", position: "Position", uniqueId: "Member ID", validDate: "Valid Until", email: "Email", qr: "QR Code" };
     let draftIdCard = { template: "", fields: {}, allowPublicPrint: true };
     let previewToken = 0, previewTimer = null;
     const sampleMember = () => (cmsData.verifiedMembers || [])[0] || { name: "Sample Member Name", position: "Executive Member", uniqueId: "SF-2026-0001", validDate: "31/12/2027", email: "member@example.com", photo: "logo.png" };
