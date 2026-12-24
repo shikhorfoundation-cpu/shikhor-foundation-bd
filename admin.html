@@ -1387,6 +1387,7 @@
         const res = await fetch(`${url}${sep}action=getLive&t=${Date.now()}`, { cache: "no-store" });
         if (!res.ok) return false;
         const json = await res.json();
+        if (!json || json.ok === false) return false;
         const candidate = json && json.record && typeof json.record === "object" ? json.record : json;
         if (!candidate || typeof candidate !== "object" || Array.isArray(candidate)) return false;
         // A newly created Drive CMS file may be an empty object; treat it as a clean first-run state.
@@ -1421,8 +1422,21 @@
     let cmsData = structuredClone(DEFAULT_CMS);
     let draftNoticeImages = [];
 
+    // Old "uc?export=view" Drive links no longer load inside <img>; convert them.
+    function fixDriveUrls(value) {
+      if (typeof value === "string") {
+        const m = value.match(/^https:\/\/drive\.google\.com\/uc\?(?:export=view&)?id=([\w-]+)$/);
+        return m ? `https://drive.google.com/thumbnail?id=${m[1]}&sz=w1600` : value;
+      }
+      if (Array.isArray(value)) return value.map(fixDriveUrls);
+      if (value && typeof value === "object") {
+        return Object.fromEntries(Object.entries(value).map(([k, v]) => [k, fixDriveUrls(v)]));
+      }
+      return value;
+    }
+
     function mergeCms(raw) {
-      const p = raw && typeof raw === "object" ? raw : {};
+      const p = raw && typeof raw === "object" ? fixDriveUrls(raw) : {};
       const mergedSite = { ...DEFAULT_CMS.site, ...(p.site || {}) };
       if (!mergedSite.syncEndpoint) {
         mergedSite.syncEndpoint = DEFAULT_SYNC_ENDPOINT;
@@ -1532,30 +1546,97 @@
     }
     document.getElementById("noticeCategory").addEventListener("change", syncNoticeNoFieldVisibility);
 
+    const sleep = (ms) => new Promise(r => setTimeout(r, ms));
+
+    async function fetchWithTimeout(url, options, ms) {
+      const ctrl = new AbortController();
+      const timer = setTimeout(() => ctrl.abort(), ms);
+      try {
+        const res = await fetch(url, { ...options, signal: ctrl.signal });
+        const json = await res.json();
+        return json;
+      } finally {
+        clearTimeout(timer);
+      }
+    }
+
+    // Slow or unstable connections: wait longer, tolerate dropped requests, retry once.
+    // The same token is reused, so the server will not create a duplicate image.
     async function uploadImageToDrive(dataUrl, fileName) {
       const url = String((cmsData && cmsData.site && cmsData.site.syncEndpoint) || DEFAULT_SYNC_ENDPOINT).trim();
       if (!url) throw new Error("Google Apps Script URL is missing. Set it in Section #12.");
       const token = "IMG-" + Date.now() + "-" + Math.random().toString(36).slice(2, 10);
-      const payload = { action: "uploadImage", token, fileName: String(fileName || "shikhor-image.jpg"), dataUrl };
-      const post = await fetch(url, {
-        method: "POST", mode: "no-cors",
-        headers: { "Content-Type": "text/plain;charset=utf-8" },
-        body: JSON.stringify(payload)
-      });
-      // Poll quickly; the server stores a token result as soon as Drive finishes.
+      const body = JSON.stringify({ action: "uploadImage", token, fileName: String(fileName || "shikhor-image.jpg"), dataUrl });
       const sep = url.includes("?") ? "&" : "?";
-      for (let attempt = 0; attempt < 30; attempt++) {
-        await new Promise(resolve => setTimeout(resolve, attempt === 0 ? 350 : 400));
-        const res = await fetch(`${url}${sep}action=uploadStatus&token=${encodeURIComponent(token)}&t=${Date.now()}`, { cache: "no-store" });
-        if (!res.ok) continue;
-        const out = await res.json();
-        if (out && out.status === "done" && out.url) return out.url;
-        if (out && out.status === "error") throw new Error(out.error || "Google Drive image upload failed.");
+
+      for (let round = 0; round < 2; round++) {
+        try {
+          const out = await fetchWithTimeout(url, {
+            method: "POST",
+            headers: { "Content-Type": "text/plain;charset=utf-8" },
+            body
+          }, 120000);
+          if (out && out.status === "done" && out.url) return out.url;
+          if (out && out.ok === false) {
+            const e = new Error(out.error || "Google Drive image upload failed.");
+            e.fatal = true;
+            throw e;
+          }
+        } catch (err) {
+          if (err.fatal) throw err;
+          console.warn("Upload response not received, checking status:", err);
+        }
+
+        for (let attempt = 0; attempt < 8; attempt++) {
+          await sleep(1500);
+          let out = null;
+          try {
+            out = await fetchWithTimeout(`${url}${sep}action=uploadStatus&token=${encodeURIComponent(token)}&t=${Date.now()}`, { cache: "no-store" }, 20000);
+          } catch (_) { continue; }
+          if (out && out.status === "done" && out.url) return out.url;
+          if (out && out.status === "error") throw new Error(out.error || "Google Drive image upload failed.");
+        }
       }
-      throw new Error("Upload verification timed out. Please retry once; if it repeats, check the Apps Script deployment.");
+      throw new Error("Upload failed: internet is slow or disconnected. Please try again.");
     }
 
+    // Block save/delete while images are still uploading, or before Drive data has loaded.
+    let uploadsInProgress = 0;
+    let driveReady = false;
+
+    function blockReason() {
+      if (!driveReady) return "Drive data is not loaded yet. Reload the page before editing.";
+      if (uploadsInProgress > 0) return "Image is still uploading. Please wait, then save.";
+      return "";
+    }
+    function guardEvent(e) {
+      const reason = blockReason();
+      if (!reason) return;
+      e.preventDefault();
+      e.stopImmediatePropagation();
+      showToast(reason);
+    }
+    document.addEventListener("submit", (e) => {
+      if (e.target.id !== "loginForm") guardEvent(e);
+    }, true);
+    document.addEventListener("click", (e) => {
+      const b = e.target.closest && e.target.closest("button");
+      if (!b) return;
+      const writes = /^(del|move)/.test(b.getAttribute("onclick") || "") ||
+        ["pushSyncBtn", "importJsonBtn", "resetDefaultBtn"].includes(b.id);
+      if (writes) guardEvent(e);
+    }, true);
+
     async function processUploadedImageFile(file, maxSize = 1280, quality = 0.74) {
+      uploadsInProgress++;
+      try {
+        return await prepareAndUploadImage(file, maxSize, quality);
+      } finally {
+        uploadsInProgress--;
+      }
+    }
+
+    async function prepareAndUploadImage(file, maxSize, quality) {
       if (!file) throw new Error("No file selected.");
       const mime = String(file.type || "").toLowerCase();
       const ext = String(file.name || "").toLowerCase();
@@ -1599,7 +1680,11 @@
         const ctx = canvas.getContext("2d", { alpha: false });
         if (!ctx) throw new Error("Image processing is unavailable on this browser.");
         ctx.drawImage(source, 0, 0, w, h);
-        const compressed = canvas.toDataURL("image/jpeg", quality);
+        let compressed = canvas.toDataURL("image/jpeg", quality);
+        // Keep the upload small (about 450 KB) so it goes through on mobile data.
+        for (let q = quality - 0.1; compressed.length > 600000 && q >= 0.44; q -= 0.1) {
+          compressed = canvas.toDataURL("image/jpeg", q);
+        }
         if (!compressed || compressed.length < 100) throw new Error("Image compression failed. Please try another photo.");
         return await uploadImageToDrive(compressed, (file.name || "shikhor-image").replace(/\.[^.]+$/, "") + ".jpg");
       } finally {
@@ -1627,7 +1712,7 @@
       fileEl.addEventListener("change", async () => {
         const file = fileEl.files && fileEl.files[0];
         if (!file) return;
-        lblEl.textContent = "Processing...";
+        lblEl.textContent = "Uploading... please wait";
         try {
           const imageUrl = await processUploadedImageFile(file, 1280, 0.74);
           urlEl.value = imageUrl;
@@ -1730,7 +1815,13 @@
       document.getElementById("whoAmI").textContent = `${session.username} (${session.adminId})`;
       document.getElementById("roleTag").textContent = session.role;
       showToast("Loading the latest saved data from Google Drive...");
-      const driveLoaded = await pullLatestFromDrive(true);
+      driveReady = false;
+      let driveLoaded = false;
+      for (let i = 0; i < 3 && !driveLoaded; i++) {
+        if (i) await sleep(2000);
+        driveLoaded = await pullLatestFromDrive(true);
+      }
+      driveReady = driveLoaded;
       refreshAll();
       updateStorageEstimate();
       dash.style.pointerEvents = "auto";
