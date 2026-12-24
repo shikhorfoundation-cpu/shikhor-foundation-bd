@@ -515,6 +515,28 @@
       .folder-btn { width: auto; margin-bottom: 0; }
       .grid-2, .summary-strip { grid-template-columns: 1fr; }
     }
+
+    .upload-bar { position: fixed; left: 50%; bottom: 22px; transform: translateX(-50%); z-index: 450; width: min(340px, calc(100vw - 32px)); background: var(--espresso); color: var(--cream); border: 1px solid var(--warm-clay); border-radius: 12px; padding: 11px 16px; font-size: 0.85rem; font-weight: 600; display: none; }
+    .upload-bar.show { display: block; }
+    .upload-track { height: 6px; margin-top: 8px; border-radius: 99px; background: rgba(255,255,255,0.16); overflow: hidden; }
+    .upload-track div { height: 100%; background: var(--gold-soft); transition: width 0.3s ease; }
+    .regular-admin [onclick^="del"], .regular-admin .main-only { display: none !important; }
+    .id-canvas { width: 100%; max-width: 320px; height: auto; display: block; margin: 0 auto; border-radius: 10px; box-shadow: 0 8px 22px rgba(38,24,16,0.18); }
+    #idCardContent .id-canvas { max-width: 270px; margin-bottom: 8px; }
+    #idPreview { cursor: crosshair; margin: 12px 0; }
+    .field-table { width: 100%; border-collapse: collapse; font-size: 0.82rem; }
+    .field-table th, .field-table td { padding: 5px 4px; text-align: left; border-bottom: 1px solid var(--border); }
+    .field-table input[type=number] { width: 68px; }
+    .table-scroll { overflow-x: auto; }
+    .id-modal-box { max-height: 94vh; overflow-y: auto; }
+
+    #idPrintArea { display: none; }
+    @media print {
+      body.printing-card > *:not(#idPrintArea) { display: none !important; }
+      body.printing-card { background: #fff; min-height: 0; }
+      body.printing-card #idPrintArea { display: block; }
+      #idPrintArea img { width: 54mm; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+    }
   </style>
 </head>
 <body>
@@ -551,6 +573,7 @@
       </div>
 
       <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;">
+        <span id="saveState" role="status" style="font-size:0.78rem;color:var(--gold-soft);font-weight:600;"></span>
         <span id="roleTag" class="badge"></span>
         <a href="index.html" target="_blank" class="btn btn-accent btn-sm">Open Live Website</a>
         <button type="button" id="pushSyncBtn" class="btn btn-outline btn-sm">Sync &amp; Backup Drive</button>
@@ -579,6 +602,10 @@
         <button type="button" class="folder-btn" data-folder="f-contact"><span>12. Contact &amp; Chat</span><span class="f-pill">FAQ</span></button>
         <button type="button" class="folder-btn" data-folder="f-verify"><span>13. Member Verification</span><span class="f-pill" id="badgeVerify">0</span></button>
         <button type="button" class="folder-btn" data-folder="f-campaigns"><span>14. Campaigns</span><span class="f-pill" id="badgeCampaign">0</span></button>
+        <button type="button" class="folder-btn" data-folder="f-finance"><span>15. Income &amp; Expense</span><span class="f-pill" id="badgeFinance">0</span></button>
+        <button type="button" class="folder-btn" data-folder="f-apps"><span>16. Applications</span><span class="f-pill" id="badgeApps">0</span></button>
+        <button type="button" class="folder-btn" data-folder="f-idcard"><span>17. ID Card Design</span><span class="f-pill">ID</span></button>
+        <button type="button" class="folder-btn" data-folder="f-log"><span>18. Activity &amp; Backups</span><span class="f-pill">LOG</span></button>
 
         <div class="sidebar-cloud-box">
           <div class="cloud-tag">GOOGLE DRIVE SYNC &amp; BACKUP</div>
@@ -747,6 +774,16 @@
                     <input type="text" class="url-inline-input" id="noticeUrlInput" placeholder="Optional: paste image URL or filename and click '+ Add by URL/Path'" />
                   </div>
                   <div id="noticeMultiThumbs" class="multi-thumbs-grid"></div>
+                </div>
+              </div>
+
+              <div class="form-row">
+                <label>PDF Attachment (official order, circular etc.)</label>
+                <input type="file" id="pickNoticePdf" accept="application/pdf,.pdf" style="display:none;" />
+                <div class="upload-box">
+                  <button type="button" class="btn btn-accent btn-sm" id="btnNoticePdf">Attach PDF</button>
+                  <button type="button" class="btn btn-outline btn-sm" id="btnClearNoticePdf" style="display:none;">Remove PDF</button>
+                  <span class="upload-meta" id="lblNoticePdf">No PDF attached (optional, max 6 MB)</span>
                 </div>
               </div>
 
@@ -1059,6 +1096,10 @@
                   <input class="input" id="campTarget" placeholder="e.g. 500 Blankets / ৳1,50,000" />
                 </div>
               </div>
+              <div class="grid-2">
+                <div class="form-row"><label>Money Goal (৳) — shows a progress bar</label><input class="input" type="number" min="0" step="any" id="campGoal" placeholder="e.g. 150000" /></div>
+                <div class="form-row"><label>Raised outside Section 15 (৳)</label><input class="input" type="number" min="0" step="any" id="campRaised" placeholder="Ledger entries are added automatically" /></div>
+              </div>
               <div class="form-row">
                 <label>Campaign Cover Photo (Any Image File, URL, or Path)</label>
                 <input type="file" id="pickCampImg" accept="image/*" style="display:none;" />
@@ -1086,6 +1127,99 @@
             <div id="listCampaign"></div>
           </div>
         </section>
+
+        <section id="f-finance" class="folder-panel">
+          <div class="card">
+            <h2>15. Income &amp; Expense</h2>
+            <div class="grid-3" style="margin-bottom:16px;">
+              <div class="mini-stat"><span>Total Income</span><strong id="finIncome">৳0</strong></div>
+              <div class="mini-stat"><span>Total Expense</span><strong id="finExpense">৳0</strong></div>
+              <div class="mini-stat"><span>Balance</span><strong id="finBalance">৳0</strong></div>
+            </div>
+            <form id="finForm">
+              <input type="hidden" id="finEditId" />
+              <div class="grid-3">
+                <div class="form-row"><label>Date *</label><input class="input" type="date" id="finDate" required /></div>
+                <div class="form-row"><label>Type *</label><select class="select" id="finType"><option value="income">Income / Donation</option><option value="expense">Expense</option></select></div>
+                <div class="form-row"><label>Amount (৳) *</label><input class="input" type="number" min="1" step="any" id="finAmount" required /></div>
+              </div>
+              <div class="grid-2">
+                <div class="form-row"><label>Category * <span class="admin-only-hint">Shown on website</span></label><input class="input" id="finCategory" placeholder="e.g. Donation, Relief, Printing" required /></div>
+                <div class="form-row"><label>Campaign (adds to its progress bar)</label><select class="select" id="finCampaign"></select></div>
+              </div>
+              <div class="form-row"><label>Note <span class="admin-only-hint">Admin Only</span></label><input class="input" id="finNote" placeholder="Donor name, bKash TrxID, receipt no." /></div>
+              <button type="submit" class="btn btn-primary">Save Entry</button>
+            </form>
+          </div>
+          <div class="card">
+            <form id="showFinanceForm">
+              <label style="display:flex;gap:8px;align-items:center;margin-bottom:12px;font-weight:600;font-size:0.9rem;"><input type="checkbox" id="setShowFinance" /> Show income &amp; expense summary on the website (totals by category only)</label>
+              <button type="submit" class="btn btn-accent btn-sm">Save Website Setting</button>
+            </form>
+          </div>
+          <div class="card">
+            <div class="card-head-row"><h3 style="margin:0;">All Entries</h3><button type="button" class="btn btn-outline btn-sm" id="btnFinCsv">Download CSV</button></div>
+            <div id="listFinance"></div>
+          </div>
+        </section>
+
+        <section id="f-apps" class="folder-panel">
+          <div class="card">
+            <div class="card-head-row">
+              <h2 style="margin:0;">16. Volunteer Applications</h2>
+              <div class="filter-controls">
+                <select class="filter-select" id="filterApps"><option value="Pending">Pending</option><option value="Approved">Approved</option><option value="Rejected">Rejected</option><option value="">All</option></select>
+                <button type="button" class="btn btn-outline btn-sm" id="btnRefreshApps">Refresh</button>
+              </div>
+            </div>
+            <div id="listApps"></div>
+          </div>
+        </section>
+
+        <section id="f-idcard" class="folder-panel">
+          <div class="card">
+            <h2>17. Default ID Card Design</h2>
+            <p style="font-size:0.86rem;color:var(--muted);margin-top:-6px;">Without a template, cards use the standard Shikhor design. Upload your own template (a blank card as JPG/PNG, ideally 640 × 1010 or larger) and every member's card is made from it.</p>
+            <form id="idCardForm">
+              <div class="form-row">
+                <label>Card Template Image</label>
+                <input type="file" id="pickIdTemplate" accept="image/*" style="display:none;" />
+                <div class="upload-box">
+                  <img id="prevIdTemplate" class="thumb-preview" src="logo.png" alt="Template" onerror="this.style.opacity='0.35'" />
+                  <input type="text" class="url-inline-input" id="idTemplate" placeholder="Upload a template or enter URL / file path" />
+                  <button type="button" class="btn btn-accent btn-sm" id="btnIdTemplate">Upload Template</button>
+                  <button type="button" class="btn btn-outline btn-sm" id="btnClearIdTemplate">Use Standard Design</button>
+                  <span class="upload-meta" id="lblIdTemplate">Optional</span>
+                </div>
+              </div>
+              <label style="display:flex;gap:8px;align-items:center;font-size:0.9rem;font-weight:600;"><input type="checkbox" id="idAllowPrint" checked /> Visitors can print / download a card after verifying a Member ID</label>
+              <div id="idPreview"></div>
+              <div id="idFieldsBox" style="display:none;">
+                <div class="form-row"><label>Choose an item, then tap the preview to place it</label>
+                  <select class="select" id="idPlaceField"><option value="photo">Photo</option><option value="name">Name</option><option value="position">Position</option><option value="uniqueId">Member ID</option><option value="validDate">Valid Until</option><option value="email">Email</option><option value="qr">QR Code</option></select>
+                </div>
+                <div class="table-scroll form-row"><table class="field-table">
+                  <thead><tr><th>Show</th><th>Left %</th><th>Top %</th><th>Width %</th><th>Height %</th><th>Text size</th><th>Color</th></tr></thead>
+                  <tbody id="idFieldRows"></tbody>
+                </table></div>
+              </div>
+              <button type="submit" class="btn btn-primary">Save Card Design</button>
+              <div id="msgIdCard" class="msg"></div>
+            </form>
+          </div>
+        </section>
+
+        <section id="f-log" class="folder-panel">
+          <div class="card" id="backupCard">
+            <h2>18. Backups <span class="admin-only-hint">Main Admin</span></h2>
+            <p style="font-size:0.86rem;color:var(--muted);margin-top:-6px;">The last 100 versions of the website data are kept in Google Drive.</p>
+            <div id="listBackups"></div>
+          </div>
+          <div class="card">
+            <div class="card-head-row"><h3 style="margin:0;">Activity Log</h3><button type="button" class="btn btn-outline btn-sm" id="btnRefreshLog">Refresh</button></div>
+            <div id="listLog"></div>
+          </div>
+        </section>
       </main>
     </div>
   </div>
@@ -1095,7 +1229,9 @@
     <div class="id-modal-box">
       <div id="idCardContent"></div>
       <div style="display:flex;gap:8px;justify-content:center;flex-wrap:wrap;margin-top:10px;">
-        <button type="button" class="btn btn-primary btn-sm" onclick="window.print()">Print ID Card</button>
+        <button type="button" class="btn btn-primary btn-sm" onclick="memberCard('print')">Print ID Card</button>
+        <button type="button" class="btn btn-primary btn-sm" onclick="memberCard('png')">Download Card PNG</button>
+        <button type="button" class="btn btn-primary btn-sm" onclick="memberCard('pdf')">Download Card PDF</button>
         <button type="button" class="btn btn-accent btn-sm" onclick="downloadMemberQr()">Download QR PNG</button>
         <button type="button" class="btn btn-outline btn-sm" onclick="copyMemberVerifyLink()">Copy Verify Link</button>
         <button type="button" class="btn btn-outline btn-sm" onclick="closeIdCardModal()">Close</button>
@@ -1103,6 +1239,7 @@
     </div>
   </div>
 
+  <div id="uploadBar" class="upload-bar" role="status"><span id="uploadBarText"></span><div class="upload-track"><div id="uploadBarFill"></div></div></div>
   <div class="toast-bar" id="toastBar">Saved permanently!</div>
 
   <script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
@@ -1111,17 +1248,8 @@
     const SESSION_KEY = "SHIKHOR_ADMIN_TAB_SESSION";
     const IDB_NAME = "ShikhorStudioDB";
     const IDB_STORE = "cmsStore";
-    const FIXED_ADMIN_PASSWORD = "SHIKHOR_FOUNDATION_BD";
     const DEFAULT_SYNC_ENDPOINT = "https://script.google.com/macros/s/AKfycbz2WpFGIflXeMyitUY-Nzw0Op74WBluvKqAHKjqOIw2Mv09boC6by1XmT0BHgl-jGeq/exec";
     const NOTICE_NO_CATEGORIES = new Set(["Notice", "Urgent", "Appointment", "Order"]);
-
-    const ADMIN_ACCOUNTS = {
-      "shikhor@bd-1": { adminId: "ADMIN-001", role: "MAIN_ADMIN" },
-      "shikhor@bd-01": { adminId: "ADMIN-002", role: "REGULAR_ADMIN" },
-      "shikhor@bd-001": { adminId: "ADMIN-003", role: "REGULAR_ADMIN" },
-      "shikhor@bd-0001": { adminId: "ADMIN-004", role: "REGULAR_ADMIN" },
-      "shikhor@bd-00001": { adminId: "ADMIN-005", role: "REGULAR_ADMIN" }
-    };
 
     const DEFAULT_CMS = {
       site: {
@@ -1148,6 +1276,7 @@
         showcaseBody: "Every drive, awareness session, and volunteer outreach reflects our commitment to dignified community support and sustainable local action.",
         showcaseImage: "gallery1.jpg",
         syncEndpoint: DEFAULT_SYNC_ENDPOINT,
+        showFinance: false,
         copyright: "© 2026 Shikhor Foundation — Together For A Better Tomorrow"
       },
       stats: {
@@ -1247,7 +1376,8 @@
         { id: "faq-3", q: "Need more help?", a: "Click the WhatsApp button on the bottom-right or use the Contact buttons to reach us." }
       ],
       verifiedMembers: [],
-      campaigns: []
+      campaigns: [],
+      idCard: { template: "", fields: {}, allowPublicPrint: true }
     };
 
     function sanitizeDateInput(raw) {
@@ -1324,74 +1454,44 @@
       } catch (_) { return null; }
     }
 
+    let lastSyncError = "";
     async function pushToSyncEndpoint(dataObj, silent = true) {
       const url = String((dataObj && dataObj.site && dataObj.site.syncEndpoint) || DEFAULT_SYNC_ENDPOINT).trim();
-      if (!url) {
-        if (!silent) showToast("Set Google Drive Web App URL in Section #12 first.");
-        return false;
-      }
-
       const syncToken = "SHIKHOR-" + Date.now() + "-" + Math.random().toString(36).slice(2, 10);
-      const payloadWithMeta = {
+      const record = {
         ...dataObj,
         site: { ...(dataObj.site || {}), syncEndpoint: url },
-        _backupMeta: {
-          ...(dataObj._backupMeta || {}),
-          backedUpAt: new Date().toISOString(),
-          syncToken,
-          byAdmin: currentAdmin ? currentAdmin.username : "admin",
-          target: "Google Drive Full Backup"
-        }
+        _backupMeta: { backedUpAt: new Date().toISOString(), syncToken, byAdmin: currentAdmin ? currentAdmin.username : "admin", target: "Google Drive Full Backup" }
       };
-
+      lastSyncError = "";
+      let out = null;
       try {
-        // Apps Script commonly redirects its POST response, so use a simple
-        // no-cors request and verify the write with a readable GET afterwards.
-        await fetch(url, {
-          method: "POST",
-          mode: "no-cors",
-          headers: { "Content-Type": "text/plain;charset=utf-8" },
-          body: JSON.stringify(payloadWithMeta)
-        });
-
-        const sep = url.includes("?") ? "&" : "?";
-        for (let attempt = 0; attempt < 8; attempt++) {
-          await new Promise(resolve => setTimeout(resolve, attempt === 0 ? 500 : 750));
-          const check = await fetch(`${url}${sep}action=getLive&t=${Date.now()}`, {
-            method: "GET",
-            cache: "no-store"
-          });
-          if (!check.ok) continue;
-          const result = await check.json();
-          const record = result && result.record && typeof result.record === "object" ? result.record : result;
-          if (result && result.ok === true && record && record._backupMeta &&
-              record._backupMeta.syncToken === syncToken) {
-            if (!silent) showToast("Google Drive sync verified successfully.");
-            return true;
-          }
-        }
-        if (!silent) showToast("Drive sync could not be verified. Check Apps Script deployment and URL.");
-        return false;
+        // The script URL may have just been changed in Section #12; the session lives in that script.
+        out = await api({ action: "save", baseRev: cmsRev, record }, 90000, url);
       } catch (err) {
-        console.error("Google Drive sync failed:", err);
-        if (!silent) showToast("Google Drive sync failed. Check connection and Apps Script URL.");
-        return false;
+        console.warn("Save response not received, checking Drive:", err);
+        try {
+          const check = await api({ action: "getAdmin" }, 60000, url);
+          if (check.ok && check.record._backupMeta && check.record._backupMeta.syncToken === syncToken) out = { ok: true, rev: check.rev };
+        } catch (_) {}
       }
+      if (out && out.ok) {
+        cmsRev = out.rev;
+        if (!silent) showToast("Google Drive sync verified successfully.");
+        return true;
+      }
+      lastSyncError = (out && out.code) || "NETWORK";
+      if (!silent) showToast((out && out.error) || "Google Drive sync failed. Check your connection.");
+      return false;
     }
 
     async function pullLatestFromDrive(silent = false) {
-      const url = ((cmsData && cmsData.site && cmsData.site.syncEndpoint) || DEFAULT_SYNC_ENDPOINT).trim();
-      if (!url) return false;
       try {
-        const sep = url.includes("?") ? "&" : "?";
-        const res = await fetch(`${url}${sep}action=getLive&t=${Date.now()}`, { cache: "no-store" });
-        if (!res.ok) return false;
-        const json = await res.json();
-        if (!json || json.ok === false) return false;
-        const candidate = json && json.record && typeof json.record === "object" ? json.record : json;
-        if (!candidate || typeof candidate !== "object" || Array.isArray(candidate)) return false;
+        const out = await api({ action: "getAdmin" });
+        if (!out.ok || !out.record) return false;
+        takeAdminData(out);
         // A newly created Drive CMS file may be an empty object; treat it as a clean first-run state.
-        cmsData = candidate.site ? mergeCms(candidate) : mergeCms(DEFAULT_CMS);
+        cmsData = out.record.site ? mergeCms(out.record) : mergeCms(DEFAULT_CMS);
         await saveIdbCms(cmsData);
         writeLocalStorageSafe(cmsData);
         updateStorageEstimate();
@@ -1454,7 +1554,8 @@
         perks: Array.isArray(p.perks) ? p.perks : structuredClone(DEFAULT_CMS.perks),
         chatFaq: Array.isArray(p.chatFaq) ? p.chatFaq : structuredClone(DEFAULT_CMS.chatFaq),
         verifiedMembers: Array.isArray(p.verifiedMembers) ? p.verifiedMembers : [],
-        campaigns: Array.isArray(p.campaigns) ? p.campaigns : []
+        campaigns: Array.isArray(p.campaigns) ? p.campaigns : [],
+        idCard: { ...DEFAULT_CMS.idCard, ...(p.idCard || {}) }
       };
     }
 
@@ -1469,6 +1570,7 @@
     function showMsg(id, text, type = "ok") {
       const el = document.getElementById(id);
       if (!el) return;
+      if (type === "ok" && id !== "loginMsg" && !lastSaveOk) { type = "err"; text = "Not saved to Google Drive. See the message at the bottom."; }
       el.textContent = text;
       el.className = "msg " + type;
       el.style.display = "block";
@@ -1516,8 +1618,18 @@
         const localSaved = await saveIdbCms(cmsData);
         const localStorageSaved = writeLocalStorageSafe(cmsData);
         const driveSaved = await pushToSyncEndpoint(cmsData, true);
+        lastSaveOk = driveSaved;
+        setSaveState(driveSaved ? "✓ All changes saved" : "Not saved to Drive");
+        if (lastSyncError === "CONFLICT" || lastSyncError === "FORBIDDEN") {
+          await pullLatestFromDrive(true);
+          showToast(lastSyncError === "CONFLICT"
+            ? "Not saved: someone else saved first. The latest data is now loaded — please make your change again."
+            : "Not saved: only the Main Admin can do that.");
+          return { localSaved, localStorageSaved, driveSaved };
+        }
         updateStorageEstimate();
         refreshAll();
+        if (driveSaved) refreshPrivate();
 
         if (driveSaved) {
           showToast(toastText);
@@ -1566,7 +1678,7 @@
       const url = String((cmsData && cmsData.site && cmsData.site.syncEndpoint) || DEFAULT_SYNC_ENDPOINT).trim();
       if (!url) throw new Error("Google Apps Script URL is missing. Set it in Section #12.");
       const token = "IMG-" + Date.now() + "-" + Math.random().toString(36).slice(2, 10);
-      const body = JSON.stringify({ action: "uploadImage", token, fileName: String(fileName || "shikhor-image.jpg"), dataUrl });
+      const body = JSON.stringify({ auth: authToken, action: "uploadImage", token, fileName: String(fileName || "shikhor-image.jpg"), dataUrl });
       const sep = url.includes("?") ? "&" : "?";
 
       for (let round = 0; round < 2; round++) {
@@ -1623,16 +1735,18 @@
       const b = e.target.closest && e.target.closest("button");
       if (!b) return;
       const writes = /^(del|move)/.test(b.getAttribute("onclick") || "") ||
-        ["pushSyncBtn", "importJsonBtn", "resetDefaultBtn"].includes(b.id);
+        ["pushSyncBtn", "importJsonBtn", "resetDefaultBtn", "btnFinCsv"].includes(b.id);
       if (writes) guardEvent(e);
     }, true);
 
     async function processUploadedImageFile(file, maxSize = 1280, quality = 0.74) {
       uploadsInProgress++;
+      uploadProgress("start");
       try {
         return await prepareAndUploadImage(file, maxSize, quality);
       } finally {
         uploadsInProgress--;
+        uploadProgress("end");
       }
     }
 
@@ -1719,6 +1833,7 @@
           prevEl.style.opacity = "1";
           prevEl.src = imageUrl;
           lblEl.textContent = `Uploaded to Google Drive — click Save below`;
+          urlEl.dispatchEvent(new Event("change"));
           showToast(`Image uploaded to Google Drive (${file.name || "image"})`);
         } catch (err) {
           lblEl.textContent = err && err.message ? err.message : "Could not read image file";
@@ -1807,6 +1922,8 @@
 
     async function openDashboard(session) {
       currentAdmin = session;
+      authToken = session.token;
+      lastSaveOk = true;
       document.getElementById("loginBox").style.display = "none";
       const dash = document.getElementById("dashBox");
       dash.style.display = "block";
@@ -1822,6 +1939,7 @@
         driveLoaded = await pullLatestFromDrive(true);
       }
       driveReady = driveLoaded;
+      if (!authToken) return;
       refreshAll();
       updateStorageEstimate();
       dash.style.pointerEvents = "auto";
@@ -1829,16 +1947,33 @@
       if (!driveLoaded) showToast("Could not load Drive data. Check connection before editing to avoid overwriting saved changes.");
     }
 
-    document.getElementById("loginForm").addEventListener("submit", (e) => {
+    document.getElementById("loginForm").addEventListener("submit", async (e) => {
       e.preventDefault();
-      const u = document.getElementById("usernameInput").value.trim();
-      const p = document.getElementById("passwordInput").value;
-      const acct = ADMIN_ACCOUNTS[u];
-      if (!acct) { showMsg("loginMsg", "Invalid Admin Username.", "err"); return; }
-      if (p !== FIXED_ADMIN_PASSWORD) { showMsg("loginMsg", "Incorrect password.", "err"); return; }
-      const session = { username: u, adminId: acct.adminId, role: acct.role };
-      sessionStorage.setItem(SESSION_KEY, JSON.stringify(session));
-      openDashboard(session);
+      const button = e.target.querySelector("button");
+      button.disabled = true;
+      button.textContent = "Signing in...";
+      try {
+        authToken = "";
+        const out = await api({
+          action: "login",
+          username: document.getElementById("usernameInput").value.trim(),
+          password: document.getElementById("passwordInput").value
+        });
+        if (!out.ok || !out.token) {
+          // An old Apps Script deployment answers without a token.
+          showMsg("loginMsg", out.error || "Please deploy the new Apps Script code first.", "err");
+          return;
+        }
+        document.getElementById("passwordInput").value = "";
+        const session = { ...out.session, token: out.token };
+        sessionStorage.setItem(SESSION_KEY, JSON.stringify(session));
+        openDashboard(session);
+      } catch (_) {
+        showMsg("loginMsg", "Could not reach the server. Check your internet connection.", "err");
+      } finally {
+        button.disabled = false;
+        button.textContent = "Sign In to Studio";
+      }
     });
 
     document.getElementById("logoutBtn").addEventListener("click", () => {
@@ -1870,6 +2005,11 @@
     });
 
     function refreshAll() {
+      const keep = [...dirtyFields].filter((el) => el.isConnected).map((el) => [el, el.type === "checkbox" ? el.checked : el.value]);
+      drawAll();
+      keep.forEach(([el, v]) => { if (el.type === "checkbox") el.checked = v; else el.value = v; });
+    }
+    function drawAll() {
       const { site, stats, founder } = cmsData;
       document.getElementById("badgeInit").textContent = cmsData.initiatives.length;
       document.getElementById("badgeNotice").textContent = cmsData.notices.length;
@@ -1944,6 +2084,10 @@
       renderFaq();
       renderVerifyList();
       renderCampaignList();
+      document.getElementById("setShowFinance").checked = Boolean(site.showFinance);
+      renderExtras();
+      if (!idDesignDirty) loadIdDesigner();
+      applyRole();
     }
 
     setupImageHelper({ fileInputId: "pickHeroLogo", btnId: "btnHeroLogo", clearBtnId: "btnClearHeroLogo", urlInputId: "sHeroLogo", previewId: "prevHeroLogo", labelId: "lblHeroLogo", maxSize: 400 });
@@ -1954,6 +2098,8 @@
     setupImageHelper({ fileInputId: "pickTeamPhoto", btnId: "btnTeamPhoto", clearBtnId: "btnClearTeamPhoto", urlInputId: "teamPhotoData", previewId: "prevTeamPhoto", labelId: "lblTeamPhoto", maxSize: 480 });
     setupImageHelper({ fileInputId: "pickVerPhoto", btnId: "btnVerPhoto", clearBtnId: "btnClearVerPhoto", urlInputId: "verPhotoData", previewId: "prevVerPhoto", labelId: "lblVerPhoto", maxSize: 480 });
     setupImageHelper({ fileInputId: "pickCampImg", btnId: "btnCampImg", clearBtnId: "btnClearCampImg", urlInputId: "campImgData", previewId: "prevCampImg", labelId: "lblCampImg", maxSize: 700 });
+
+    setupImageHelper({ fileInputId: "pickIdTemplate", btnId: "btnIdTemplate", clearBtnId: "btnClearIdTemplate", urlInputId: "idTemplate", previewId: "prevIdTemplate", labelId: "lblIdTemplate", maxSize: 1280 });
 
     document.getElementById("heroForm").addEventListener("submit", async (e) => {
       e.preventDefault();
@@ -2065,7 +2211,7 @@
                 <strong>${esc(n.title)}</strong>
                 <span class="cat-pill">${esc(n.category || "Notice")}</span>
                 ${hasNoticeNo ? `<span class="admin-no-pill">Notice No: ${esc(n.noticeNo)}</span>` : ""}
-                <span class="cat-pill">${imgs.length} Photo${imgs.length === 1 ? "" : "s"}</span>
+                <span class="cat-pill">${imgs.length} Photo${imgs.length === 1 ? "" : "s"}</span>${n.pdf ? `<span class="cat-pill">PDF</span>` : ""}
                 <div style="font-size:0.8rem;color:var(--muted);">Date: ${esc(cleanDate)}</div>
               </div>
             </div>
@@ -2112,6 +2258,8 @@
         ? [...n.images]
         : (n.image ? [n.image] : []);
       renderNoticeMultiThumbs();
+      draftPdf = n.pdf || null;
+      renderDraftPdf();
     };
     window.delNotice = async (id) => {
       cmsData.notices = cmsData.notices.filter((x) => x.id !== id);
@@ -2130,13 +2278,15 @@
 
       if (editId) {
         const n = cmsData.notices.find((x) => x.id === editId);
-        if (n) { n.title = title; n.category = category; n.noticeNo = noticeNo; n.date = date; n.body = body; n.images = images; n.image = image; }
+        if (n) { n.title = title; n.category = category; n.noticeNo = noticeNo; n.date = date; n.body = body; n.images = images; n.image = image; n.pdf = draftPdf; }
       } else {
-        cmsData.notices.unshift({ id: "nt-" + Date.now(), title, category, noticeNo, date, body, images, image });
+        cmsData.notices.unshift({ id: "nt-" + Date.now(), title, category, noticeNo, date, body, images, image, pdf: draftPdf });
       }
       document.getElementById("noticeEditId").value = "";
       draftNoticeImages = [];
       renderNoticeMultiThumbs();
+      draftPdf = null;
+      renderDraftPdf();
       e.target.reset();
       syncNoticeNoFieldVisibility();
       await saveCms("Notice published & backed up to Drive!");
@@ -2380,18 +2530,32 @@
           <div style="display:flex;gap:6px;">
             <button type="button" class="btn btn-outline btn-sm" onclick="moveCmsItem('perks', ${idx}, -1)" ${idx === 0 ? "disabled" : ""}>Up</button>
             <button type="button" class="btn btn-outline btn-sm" onclick="moveCmsItem('perks', ${idx}, 1)" ${idx === cmsData.perks.length - 1 ? "disabled" : ""}>Down</button>
+            <button type="button" class="btn btn-outline btn-sm" onclick="editPerk('${p.id}')">Edit</button>
             <button type="button" class="btn btn-danger btn-sm" onclick="delPerk('${p.id}')">Delete</button>
           </div>
         </div>
       `).join("") || `<p style="color:var(--muted);">No volunteer perks yet.</p>`;
     }
+    window.editPerk = (id) => {
+      const p = cmsData.perks.find((x) => x.id === id);
+      if (!p) return;
+      document.getElementById("perkEditId").value = p.id;
+      document.getElementById("perkTitle").value = p.title;
+      document.getElementById("perkDesc").value = p.desc;
+      document.getElementById("perkForm").scrollIntoView({ behavior: "smooth" });
+    };
     window.delPerk = async (id) => {
       cmsData.perks = cmsData.perks.filter((x) => x.id !== id);
       await saveCms("Facility deleted & backed up to Drive.");
     };
     document.getElementById("perkForm").addEventListener("submit", async (e) => {
       e.preventDefault();
-      cmsData.perks.push({ id: "pk-" + Date.now(), title: document.getElementById("perkTitle").value.trim(), desc: document.getElementById("perkDesc").value.trim() });
+      const editId = document.getElementById("perkEditId").value;
+      const data = { title: document.getElementById("perkTitle").value.trim(), desc: document.getElementById("perkDesc").value.trim() };
+      const existing = cmsData.perks.find((x) => x.id === editId);
+      if (existing) Object.assign(existing, data);
+      else cmsData.perks.push({ id: "pk-" + Date.now(), ...data });
+      document.getElementById("perkEditId").value = "";
       e.target.reset();
       await saveCms("Facility saved & backed up to Drive!");
       showMsg("msgPerk", "Saved & backed up to Google Drive.");
@@ -2417,18 +2581,32 @@
           <div style="display:flex;gap:6px;">
             <button type="button" class="btn btn-outline btn-sm" onclick="moveCmsItem('chatFaq', ${idx}, -1)" ${idx === 0 ? "disabled" : ""}>Up</button>
             <button type="button" class="btn btn-outline btn-sm" onclick="moveCmsItem('chatFaq', ${idx}, 1)" ${idx === cmsData.chatFaq.length - 1 ? "disabled" : ""}>Down</button>
+            <button type="button" class="btn btn-outline btn-sm" onclick="editFaq('${f.id}')">Edit</button>
             <button type="button" class="btn btn-danger btn-sm" onclick="delFaq('${f.id}')">Delete</button>
           </div>
         </div>
       `).join("") || `<p style="color:var(--muted);">No FAQs yet.</p>`;
     }
+    window.editFaq = (id) => {
+      const f = cmsData.chatFaq.find((x) => x.id === id);
+      if (!f) return;
+      document.getElementById("faqEditId").value = f.id;
+      document.getElementById("faqQ").value = f.q;
+      document.getElementById("faqA").value = f.a;
+      document.getElementById("faqForm").scrollIntoView({ behavior: "smooth" });
+    };
     window.delFaq = async (id) => {
       cmsData.chatFaq = cmsData.chatFaq.filter((x) => x.id !== id);
       await saveCms("FAQ deleted & backed up to Drive.");
     };
     document.getElementById("faqForm").addEventListener("submit", async (e) => {
       e.preventDefault();
-      cmsData.chatFaq.push({ id: "faq-" + Date.now(), q: document.getElementById("faqQ").value.trim(), a: document.getElementById("faqA").value.trim() });
+      const editId = document.getElementById("faqEditId").value;
+      const data = { q: document.getElementById("faqQ").value.trim(), a: document.getElementById("faqA").value.trim() };
+      const existing = cmsData.chatFaq.find((x) => x.id === editId);
+      if (existing) Object.assign(existing, data);
+      else cmsData.chatFaq.push({ id: "faq-" + Date.now(), ...data });
+      document.getElementById("faqEditId").value = "";
       e.target.reset();
       await saveCms("FAQ saved & backed up to Drive!");
       showMsg("msgFaq", "Saved & backed up to Google Drive.");
@@ -2589,7 +2767,34 @@
         </div>
       `;
       document.getElementById("idCardModal").classList.add("open");
+      currentCardMember = m;
       renderBrandedMemberQr(currentMemberVerifyLink);
+      if (cmsData.idCard && cmsData.idCard.template) showTemplateCard(m);
+    };
+
+    let currentCardMember = null;
+    async function showTemplateCard(m) {
+      const box = document.getElementById("idCardContent");
+      const wait = document.createElement("p");
+      wait.textContent = "Making card from your template...";
+      box.prepend(wait);
+      try {
+        const canvas = await renderIdCard(m, cmsData, endpointUrl());
+        if (currentCardMember !== m) return;
+        canvas.className = "id-canvas";
+        box.querySelector(".id-card-preview").style.display = "none";
+        wait.replaceWith(canvas);
+      } catch (err) { wait.textContent = err.message; }
+    }
+    window.memberCard = async (kind) => {
+      const m = currentCardMember;
+      if (!m) return;
+      try {
+        const canvas = await renderIdCard(m, cmsData, endpointUrl());
+        if (kind === "png") idDownloadPng(canvas, m);
+        else if (kind === "pdf") idDownloadPdf(canvas, m);
+        else idPrint(canvas);
+      } catch (err) { showToast(err.message || "Could not make the card."); }
     };
 
     window.closeIdCardModal = () => {
@@ -2611,6 +2816,9 @@
         status: document.getElementById("verStatus").value || "Verified",
         photo: document.getElementById("verPhotoData").value.trim() || "logo.png"
       };
+      if (cmsData.verifiedMembers.some((x) => x.id !== editId && String(x.uniqueId).toUpperCase() === uniqueId)) {
+        return showToast(`ID ${uniqueId} is already used by another member.`);
+      }
       if (editId) {
         const idx = cmsData.verifiedMembers.findIndex((x) => x.id === editId);
         if (idx >= 0) cmsData.verifiedMembers[idx] = obj;
@@ -2623,6 +2831,10 @@
       e.target.reset();
       await saveCms("Member ID issued & backed up to Drive!");
       showMsg("msgVerify", "Member ID saved & backed up to Google Drive.");
+      if (lastSaveOk && pendingApplication) {
+        await runPrivate({ action: "setApplication", id: pendingApplication, status: "Approved" }, "Application approved.");
+        pendingApplication = "";
+      }
       openIdCardModal(obj.id);
     });
 
@@ -2663,6 +2875,8 @@
       document.getElementById("campSubject").value = c.subject || "";
       document.getElementById("campStatus").value = c.status || "Active Fundraising";
       document.getElementById("campTarget").value = c.target || "";
+      document.getElementById("campGoal").value = c.goalAmount || "";
+      document.getElementById("campRaised").value = c.manualRaised || "";
       document.getElementById("campImgData").value = c.image || "";
       document.getElementById("prevCampImg").src = c.image || "gallery1.jpg";
       document.getElementById("prevCampImg").style.opacity = c.image ? "1" : "0.35";
@@ -2683,6 +2897,8 @@
         subject: document.getElementById("campSubject").value.trim(),
         status: document.getElementById("campStatus").value || "Active Fundraising",
         target: document.getElementById("campTarget").value.trim(),
+        goalAmount: Number(document.getElementById("campGoal").value) || 0,
+        manualRaised: Number(document.getElementById("campRaised").value) || 0,
         image: document.getElementById("campImgData").value.trim() || "gallery1.jpg",
         desc: document.getElementById("campDesc").value.trim()
       };
@@ -2734,6 +2950,570 @@
       await saveCms("Reset to defaults & backed up to Drive.");
     });
 
+    /* ================= ID CARD RENDERER (same code on website and admin) ================= */
+    const ID_FIELD_DEFAULTS = {
+      photo: { x: 31, y: 22, w: 38, h: 24, show: true },
+      name: { x: 50, y: 53, size: 6, color: "#3B271C", show: true },
+      position: { x: 50, y: 59, size: 4, color: "#76543D", show: true },
+      uniqueId: { x: 50, y: 65, size: 4, color: "#2C2019", show: true },
+      validDate: { x: 50, y: 70, size: 3.4, color: "#2C2019", show: true },
+      email: { x: 50, y: 74, size: 3, color: "#635247", show: false },
+      qr: { x: 37, y: 77, w: 26, show: true }
+    };
+    function idFields(cfg) {
+      const out = {};
+      Object.keys(ID_FIELD_DEFAULTS).forEach((k) => { out[k] = { ...ID_FIELD_DEFAULTS[k], ...((cfg && cfg.fields && cfg.fields[k]) || {}) }; });
+      return out;
+    }
+    async function idLoadImage(src, endpoint) {
+      if (!src) return null;
+      let url = src;
+      const m = String(src).match(/drive\.google\.com\/.*[?&]id=([\w-]+)/);
+      if (m && endpoint) {
+        try {
+          const res = await fetch(`${endpoint}${endpoint.includes("?") ? "&" : "?"}action=image&id=${m[1]}`);
+          const out = await res.json();
+          if (out && out.dataUrl) url = out.dataUrl;
+        } catch (_) {}
+      }
+      return new Promise((resolve) => {
+        const img = new Image();
+        img.crossOrigin = "anonymous";
+        img.onload = () => resolve(img);
+        img.onerror = () => resolve(null);
+        img.src = url;
+      });
+    }
+    function idQrCanvas(text) {
+      if (typeof QRCode === "undefined") return null;
+      const holder = document.createElement("div");
+      new QRCode(holder, { text, width: 512, height: 512, colorDark: "#261810", colorLight: "#ffffff", correctLevel: QRCode.CorrectLevel.H });
+      return holder.querySelector("canvas");
+    }
+    function idVerifyLink(uniqueId) {
+      const u = new URL("index.html", window.location.href);
+      u.search = ""; u.hash = "";
+      u.searchParams.set("verify", String(uniqueId || "").trim());
+      return u.href;
+    }
+    function idCover(ctx, img, x, y, w, h) {
+      const scale = Math.max(w / img.width, h / img.height);
+      const sw = w / scale, sh = h / scale;
+      ctx.drawImage(img, (img.width - sw) / 2, (img.height - sh) / 2, sw, sh, x, y, w, h);
+    }
+    function idText(ctx, text, x, y, px, color, weight, maxWidth) {
+      ctx.fillStyle = color;
+      ctx.textAlign = "center";
+      ctx.textBaseline = "middle";
+      let size = px;
+      do { ctx.font = `${weight} ${size}px Inter, 'Hind Siliguri', sans-serif`; size -= 1; }
+      while (ctx.measureText(text).width > maxWidth && size > 8);
+      ctx.fillText(text, x, y);
+    }
+    async function renderIdCard(member, data, endpoint) {
+      const cfg = (data && data.idCard) || {};
+      const [template, photo, logo] = await Promise.all([
+        idLoadImage(cfg.template, endpoint),
+        idLoadImage(member.photo || "logo.png", endpoint),
+        idLoadImage((data.site && data.site.heroLogo) || "logo.png", endpoint)
+      ]);
+      if (cfg.template && !template) throw new Error("ID card template could not be loaded. Check your connection and try again.");
+      if (document.fonts && document.fonts.ready) await document.fonts.ready;
+      const W = template ? Math.max(640, template.width) : 640;
+      const H = template ? Math.round(template.height * (W / template.width)) : 1010;
+      const canvas = document.createElement("canvas");
+      canvas.width = W; canvas.height = H;
+      const ctx = canvas.getContext("2d");
+      const suspended = member.status === "Suspended";
+      const qr = idQrCanvas(idVerifyLink(member.uniqueId));
+      const values = {
+        name: member.name, position: member.position, uniqueId: `ID: ${member.uniqueId}`,
+        validDate: `Valid Until: ${member.validDate || "N/A"}`, email: member.email || ""
+      };
+
+      if (template) {
+        const f = idFields(cfg);
+        ctx.drawImage(template, 0, 0, W, H);
+        if (f.photo.show && photo) idCover(ctx, photo, W * f.photo.x / 100, H * f.photo.y / 100, W * f.photo.w / 100, H * f.photo.h / 100);
+        Object.keys(values).forEach((k) => {
+          if (f[k].show && values[k]) idText(ctx, values[k], W * f[k].x / 100, H * f[k].y / 100, W * f[k].size / 100, f[k].color, 700, W * 0.92);
+        });
+        if (f.qr.show && qr) {
+          const size = W * f.qr.w / 100, x = W * f.qr.x / 100, y = H * f.qr.y / 100;
+          ctx.fillStyle = "#fff"; ctx.fillRect(x - 6, y - 6, size + 12, size + 12);
+          ctx.drawImage(qr, x, y, size, size);
+        }
+        if (suspended) idText(ctx, "SUSPENDED", W / 2, H / 2, W * 0.14, "#9B2C2C", 800, W * 0.9);
+        return canvas;
+      }
+
+      // Default design (matches the website theme)
+      ctx.fillStyle = "#fff"; ctx.fillRect(0, 0, W, H);
+      const grad = ctx.createLinearGradient(0, 0, 0, 280);
+      grad.addColorStop(0, "#261810"); grad.addColorStop(1, "#3B271C");
+      ctx.fillStyle = grad; ctx.fillRect(0, 0, W, 280);
+      ctx.strokeStyle = "#B6885A"; ctx.lineWidth = 8; ctx.strokeRect(4, 4, W - 8, H - 8);
+      idText(ctx, (data.site && data.site.brandName) || "SHIKHOR FOUNDATION", W / 2, 70, 34, "#E5C295", 700, W - 60);
+      idText(ctx, "Official Member Identity Card", W / 2, 115, 20, "#FFFFFF", 500, W - 60);
+      ctx.save();
+      ctx.beginPath(); ctx.arc(W / 2, 270, 112, 0, Math.PI * 2); ctx.closePath();
+      ctx.fillStyle = "#F6F1E7"; ctx.fill(); ctx.clip();
+      const pic = photo || logo;
+      if (pic) idCover(ctx, pic, W / 2 - 112, 158, 224, 224);
+      ctx.restore();
+      ctx.beginPath(); ctx.arc(W / 2, 270, 112, 0, Math.PI * 2); ctx.strokeStyle = "#E5C295"; ctx.lineWidth = 8; ctx.stroke();
+      idText(ctx, values.name, W / 2, 430, 42, "#3B271C", 700, W - 60);
+      idText(ctx, values.position, W / 2, 478, 26, "#76543D", 700, W - 60);
+      ctx.fillStyle = suspended ? "#FDECEC" : "#E2F1E8"; ctx.fillRect(W / 2 - 190, 510, 380, 46);
+      idText(ctx, suspended ? "NOT VERIFIED / SUSPENDED" : "✓ VERIFIED MEMBER", W / 2, 534, 22, suspended ? "#9B2C2C" : "#256341", 700, 360);
+      idText(ctx, values.uniqueId, W / 2, 590, 26, "#2C2019", 700, W - 60);
+      if (values.email) idText(ctx, values.email, W / 2, 628, 22, "#635247", 500, W - 60);
+      idText(ctx, values.validDate, W / 2, 664, 22, "#2C2019", 500, W - 60);
+      if (qr) ctx.drawImage(qr, W / 2 - 130, 695, 260, 260);
+      idText(ctx, "SCAN TO VERIFY", W / 2, 980, 18, "#76543D", 800, W - 60);
+      return canvas;
+    }
+    function idFileName(member, ext) { return `ID-${String(member.uniqueId || "card").replace(/[^\w-]/g, "_")}.${ext}`; }
+    function idSave(blob, name) {
+      const a = document.createElement("a");
+      a.href = URL.createObjectURL(blob); a.download = name;
+      document.body.appendChild(a); a.click(); a.remove();
+      setTimeout(() => URL.revokeObjectURL(a.href), 2000);
+    }
+    function idDownloadPng(canvas, member) { canvas.toBlob((b) => idSave(b, idFileName(member, "png")), "image/png"); }
+    // Small one-page PDF, 54 mm wide (standard ID card width), no extra library needed.
+    function idDownloadPdf(canvas, member) {
+      const jpg = atob(canvas.toDataURL("image/jpeg", 0.95).split(",")[1]);
+      const pw = 153.07, ph = +(pw * canvas.height / canvas.width).toFixed(2);
+      const draw = `q ${pw} 0 0 ${ph} 0 0 cm /I Do Q`;
+      const objs = [
+        "<< /Type /Catalog /Pages 2 0 R >>",
+        "<< /Type /Pages /Kids [3 0 R] /Count 1 >>",
+        `<< /Type /Page /Parent 2 0 R /MediaBox [0 0 ${pw} ${ph}] /Resources << /XObject << /I 4 0 R >> >> /Contents 5 0 R >>`,
+        `<< /Type /XObject /Subtype /Image /Width ${canvas.width} /Height ${canvas.height} /ColorSpace /DeviceRGB /BitsPerComponent 8 /Filter /DCTDecode /Length ${jpg.length} >>\nstream\n${jpg}\nendstream`,
+        `<< /Length ${draw.length} >>\nstream\n${draw}\nendstream`
+      ];
+      let pdf = "%PDF-1.4\n";
+      const offsets = objs.map((o, i) => { const at = pdf.length; pdf += `${i + 1} 0 obj\n${o}\nendobj\n`; return at; });
+      const xref = pdf.length;
+      pdf += `xref\n0 ${objs.length + 1}\n0000000000 65535 f \n` + offsets.map((o) => String(o).padStart(10, "0") + " 00000 n \n").join("");
+      pdf += `trailer\n<< /Size ${objs.length + 1} /Root 1 0 R >>\nstartxref\n${xref}\n%%EOF`;
+      idSave(new Blob([Uint8Array.from(pdf, (c) => c.charCodeAt(0))], { type: "application/pdf" }), idFileName(member, "pdf"));
+    }
+    function idPrint(canvas) {
+      let area = document.getElementById("idPrintArea");
+      if (!area) { area = document.createElement("div"); area.id = "idPrintArea"; document.body.appendChild(area); }
+      area.innerHTML = "";
+      const img = new Image();
+      img.onload = () => {
+        document.body.classList.add("printing-card");
+        window.print();
+        document.body.classList.remove("printing-card");
+      };
+      img.src = canvas.toDataURL("image/png");
+      area.appendChild(img);
+    }
+
+    /* ================= ADMIN: SESSION, PRIVATE DATA, NEW SECTIONS ================= */
+    let authToken = "";
+    let cmsRev = 0;
+    let lastSaveOk = true;
+    let privateData = { applications: [], finance: [], log: [] };
+    let backupList = [];
+    const $id = (id) => document.getElementById(id);
+    const isMainAdmin = () => currentAdmin && currentAdmin.role === "MAIN_ADMIN";
+    const taka = (n) => "৳" + Number(n || 0).toLocaleString("en-IN");
+    const endpointUrl = () => String((cmsData && cmsData.site && cmsData.site.syncEndpoint) || DEFAULT_SYNC_ENDPOINT).trim();
+
+    async function api(body, ms = 60000, url = endpointUrl()) {
+      const out = await fetchWithTimeout(url, {
+        method: "POST",
+        headers: { "Content-Type": "text/plain;charset=utf-8" },
+        body: JSON.stringify({ auth: authToken, ...body })
+      }, ms);
+      if (out && out.code === "AUTH") sessionExpired();
+      return out;
+    }
+    function sessionExpired() {
+      sessionStorage.removeItem(SESSION_KEY);
+      authToken = ""; driveReady = false;
+      $id("dashBox").style.display = "none";
+      $id("loginBox").style.display = "flex";
+      showMsg("loginMsg", "Session expired. Please sign in again.", "err");
+    }
+    function applyRole() {
+      const main = isMainAdmin();
+      ["resetDefaultBtn", "importJsonBtn"].forEach((id) => { $id(id).style.display = main ? "" : "none"; });
+      $id("setSyncEndpoint").readOnly = !main;
+      $id("backupCard").style.display = main ? "block" : "none";
+      $id("dashBox").classList.toggle("regular-admin", !main);
+    }
+    function takeAdminData(out) {
+      cmsRev = out.rev;
+      privateData = out.private || privateData;
+      backupList = out.backups || [];
+    }
+    // Refresh applications / log / backups without touching the forms being edited.
+    async function refreshPrivate() {
+      try {
+        const out = await api({ action: "getAdmin" });
+        if (!out.ok) return;
+        privateData = out.private; backupList = out.backups || [];
+        renderExtras();
+      } catch (_) {}
+    }
+
+    /* ---------- Upload progress ---------- */
+    let upTotal = 0, upDone = 0, upTimer = null, upStart = 0;
+    function uploadProgress(event) {
+      const bar = $id("uploadBar");
+      if (event === "start") {
+        if (!upTimer) { upTotal = 0; upDone = 0; upStart = Date.now(); upTimer = setInterval(uploadProgress, 1000); }
+        upTotal++;
+      }
+      if (event === "end") upDone++;
+      if (upDone >= upTotal) {
+        clearInterval(upTimer); upTimer = null;
+        bar.classList.remove("show");
+        return;
+      }
+      bar.classList.add("show");
+      $id("uploadBarText").textContent = `Uploading ${upDone + 1} of ${upTotal}… ${Math.round((Date.now() - upStart) / 1000)}s`;
+      $id("uploadBarFill").style.width = Math.max(6, (upDone / upTotal) * 100) + "%";
+    }
+
+    /* ---------- Notice PDF ---------- */
+    let draftPdf = null;
+    function renderDraftPdf() {
+      $id("lblNoticePdf").textContent = draftPdf ? draftPdf.name : "No PDF attached (optional, max 6 MB)";
+      $id("btnClearNoticePdf").style.display = draftPdf ? "" : "none";
+    }
+    $id("btnNoticePdf").addEventListener("click", () => $id("pickNoticePdf").click());
+    $id("btnClearNoticePdf").addEventListener("click", () => { draftPdf = null; renderDraftPdf(); });
+    $id("pickNoticePdf").addEventListener("change", async (e) => {
+      const file = e.target.files[0];
+      e.target.value = "";
+      if (!file) return;
+      if (file.size > 6 * 1024 * 1024) return showToast("PDF is over 6 MB. Please choose a smaller file.");
+      uploadsInProgress++; uploadProgress("start");
+      $id("lblNoticePdf").textContent = "Uploading PDF...";
+      try {
+        const dataUrl = await new Promise((resolve, reject) => {
+          const r = new FileReader();
+          r.onload = () => resolve(String(r.result).replace(/^data:[^;]*;/, "data:application/pdf;"));
+          r.onerror = () => reject(new Error("Could not read the file."));
+          r.readAsDataURL(file);
+        });
+        draftPdf = { url: await uploadImageToDrive(dataUrl, file.name), name: file.name };
+        renderDraftPdf();
+        showToast("PDF uploaded. Click Save & Publish Notice.");
+      } catch (err) {
+        renderDraftPdf();
+        showToast(err.message || "PDF upload failed.");
+      } finally {
+        uploadsInProgress--; uploadProgress("end");
+      }
+    });
+
+    /* ---------- Income & expense ---------- */
+    async function runPrivate(body, okText) {
+      try {
+        const out = await api(body);
+        if (!out.ok) { showToast(out.error || "Could not save."); return false; }
+        privateData = out.private;
+        renderExtras();
+        showToast(okText);
+        return true;
+      } catch (_) {
+        showToast("Network error. Nothing was confirmed — check the list before trying again.");
+        refreshPrivate();
+        return false;
+      }
+    }
+    function renderFinance() {
+      const list = privateData.finance;
+      const income = list.filter((f) => f.type !== "expense").reduce((s, f) => s + Number(f.amount), 0);
+      const expense = list.filter((f) => f.type === "expense").reduce((s, f) => s + Number(f.amount), 0);
+      $id("finIncome").textContent = taka(income);
+      $id("finExpense").textContent = taka(expense);
+      $id("finBalance").textContent = taka(income - expense);
+      $id("badgeFinance").textContent = list.length;
+      const campaigns = cmsData.campaigns || [];
+      const select = $id("finCampaign"), current = select.value;
+      select.innerHTML = `<option value="">— None —</option>` + campaigns.map((c) => `<option value="${esc(c.id)}">${esc(c.subject)}</option>`).join("");
+      select.value = current;
+      $id("listFinance").innerHTML = [...list].sort((a, b) => b.date.localeCompare(a.date)).map((f) => {
+        const camp = campaigns.find((c) => c.id === f.campaignId);
+        return `<div class="list-row">
+          <div><strong>${f.type === "expense" ? "−" : "+"} ${taka(f.amount)}</strong>
+            <span class="cat-pill ${f.type === "expense" ? "status-suspended" : "status-verified"}">${f.type === "expense" ? "Expense" : "Income"}</span>
+            <span class="cat-pill">${esc(f.category || "Other")}</span>
+            <div style="font-size:0.82rem;color:var(--muted);">${esc(f.date)}${camp ? " • " + esc(camp.subject) : ""}${f.note ? " • " + esc(f.note) : ""}</div></div>
+          <div style="display:flex;gap:6px;">
+            <button type="button" class="btn btn-outline btn-sm" onclick="editFinance('${f.id}')">Edit</button>
+            <button type="button" class="btn btn-danger btn-sm main-only" onclick="delFinance('${f.id}')">Delete</button>
+          </div></div>`;
+      }).join("") || `<p style="color:var(--muted);">No entries yet.</p>`;
+    }
+    window.editFinance = (id) => {
+      const f = privateData.finance.find((x) => x.id === id);
+      if (!f) return;
+      $id("finEditId").value = f.id; $id("finDate").value = f.date; $id("finType").value = f.type;
+      $id("finAmount").value = f.amount; $id("finCategory").value = f.category; $id("finNote").value = f.note;
+      $id("finCampaign").value = f.campaignId || "";
+      $id("finForm").scrollIntoView({ behavior: "smooth" });
+    };
+    window.delFinance = async (id) => {
+      if (confirm("Delete this entry?")) await runPrivate({ action: "deleteFinance", id }, "Entry deleted.");
+    };
+    $id("finForm").addEventListener("submit", async (e) => {
+      e.preventDefault();
+      const button = e.target.querySelector("button[type=submit]");
+      button.disabled = true;
+      const ok = await runPrivate({ action: "saveFinance", entry: {
+        id: $id("finEditId").value || "fin-" + Date.now(), date: $id("finDate").value, type: $id("finType").value,
+        amount: Number($id("finAmount").value), category: $id("finCategory").value.trim(),
+        note: $id("finNote").value.trim(), campaignId: $id("finCampaign").value
+      } }, "Entry saved.");
+      button.disabled = false;
+      if (ok) { e.target.reset(); $id("finEditId").value = ""; }
+    });
+    $id("btnFinCsv").addEventListener("click", () => {
+      const cell = (v) => { let s = String(v ?? ""); if (/^[=+\-@]/.test(s)) s = "'" + s; return `"${s.replace(/"/g, '""')}"`; };
+      const rows = [["Date", "Type", "Amount", "Category", "Note"], ...privateData.finance.map((f) => [f.date, f.type, f.amount, f.category, f.note])];
+      idSave(new Blob(["\ufeff" + rows.map((r) => r.map(cell).join(",")).join("\n")], { type: "text/csv" }), "shikhor-finance.csv");
+    });
+    $id("showFinanceForm").addEventListener("submit", async (e) => {
+      e.preventDefault();
+      cmsData.site.showFinance = $id("setShowFinance").checked;
+      await saveCms("Website setting saved.");
+    });
+
+    /* ---------- Volunteer applications ---------- */
+    let pendingApplication = "";
+    function renderApplications() {
+      const list = privateData.applications;
+      $id("badgeApps").textContent = list.filter((a) => a.status === "Pending").length;
+      const filter = $id("filterApps").value;
+      $id("listApps").innerHTML = list.filter((a) => !filter || a.status === filter).map((a) => `
+        <div class="list-row">
+          <div><strong>${esc(a.name)}</strong>
+            <span class="cat-pill ${a.status === "Approved" ? "status-verified" : a.status === "Rejected" ? "status-suspended" : ""}">${esc(a.status)}</span>
+            <div style="font-size:0.82rem;color:var(--muted);">${esc(a.phone)}${a.email ? " • " + esc(a.email) : ""}${a.area ? " • " + esc(a.area) : ""} • ${esc(new Date(a.at).toLocaleDateString("en-GB"))}</div>
+            ${a.message ? `<div style="font-size:0.85rem;margin-top:4px;">${esc(a.message)}</div>` : ""}</div>
+          <div style="display:flex;gap:6px;flex-wrap:wrap;">
+            <button type="button" class="btn btn-accent btn-sm" onclick="approveApplication('${a.id}')">Approve &amp; Make ID</button>
+            <button type="button" class="btn btn-outline btn-sm" onclick="rejectApplication('${a.id}')">Reject</button>
+            <button type="button" class="btn btn-danger btn-sm main-only" onclick="delApplication('${a.id}')">Delete</button>
+          </div></div>`).join("") || `<p style="color:var(--muted);">No applications here.</p>`;
+    }
+    function nextMemberId() {
+      const year = new Date().getFullYear();
+      const max = (cmsData.verifiedMembers || []).reduce((m, v) => {
+        const hit = String(v.uniqueId || "").match(new RegExp(`^SF-${year}-(\\d+)$`));
+        return hit ? Math.max(m, Number(hit[1])) : m;
+      }, 0);
+      return `SF-${year}-${String(max + 1).padStart(4, "0")}`;
+    }
+    window.approveApplication = (id) => {
+      const a = privateData.applications.find((x) => x.id === id);
+      if (!a) return;
+      pendingApplication = a.id;
+      $id("verifyForm").reset(); $id("verEditId").value = "";
+      $id("verPhotoData").value = "";
+      $id("verUniqueId").value = nextMemberId();
+      $id("verName").value = a.name; $id("verEmail").value = a.email;
+      $id("verPosition").value = "Volunteer";
+      $id("verValidDate").value = `31/12/${new Date().getFullYear() + 1}`;
+      document.querySelector('[data-folder="f-verify"]').click();
+      showToast("Add a photo, check the details, then click Save & Issue Member ID.");
+    };
+    window.rejectApplication = (id) => runPrivate({ action: "setApplication", id, status: "Rejected" }, "Application rejected.");
+    window.delApplication = async (id) => {
+      if (confirm("Delete this application?")) await runPrivate({ action: "deleteApplication", id }, "Application deleted.");
+    };
+    $id("filterApps").addEventListener("change", renderApplications);
+    $id("btnRefreshApps").addEventListener("click", refreshPrivate);
+
+    /* ---------- Activity log & backups ---------- */
+    function renderLogAndBackups() {
+      $id("listLog").innerHTML = privateData.log.slice(0, 100).map((l) => `
+        <div class="list-row" style="padding:9px 14px;">
+          <div><strong>${esc(l.by)}</strong> <span style="font-size:0.85rem;">${esc(l.text)}</span></div>
+          <span style="font-size:0.78rem;color:var(--muted);">${esc(new Date(l.at).toLocaleString("en-GB"))}</span>
+        </div>`).join("") || `<p style="color:var(--muted);">No activity yet.</p>`;
+      $id("listBackups").innerHTML = backupList.map((b) => {
+        const m = b.name.match(/^cms_(\d{4}-\d\d-\d\dT)(\d\d)-(\d\d)-(\d\d)-(\d+Z)_before_(.+)\.json$/);
+        const label = m ? `${new Date(`${m[1]}${m[2]}:${m[3]}:${m[4]}.${m[5]}`).toLocaleString("en-GB")} — before change by ${m[6].replace("_", "@")}` : b.name;
+        return `<div class="list-row" style="padding:9px 14px;"><span style="font-size:0.85rem;">${esc(label)}</span>
+          <button type="button" class="btn btn-outline btn-sm" onclick="restoreBackup('${b.id}')">Restore</button></div>`;
+      }).join("") || `<p style="color:var(--muted);">No backups yet. One is made before every save.</p>`;
+    }
+    window.restoreBackup = async (id) => {
+      if (!confirm("Restore this backup? The current website data is backed up first.")) return;
+      try {
+        const out = await api({ action: "restore", id });
+        if (!out.ok) return showToast(out.error || "Restore failed.");
+        await pullLatestFromDrive(true);
+        showToast("Backup restored.");
+      } catch (_) { showToast("Network error. Reload and check before trying again."); }
+    };
+    $id("btnRefreshLog").addEventListener("click", refreshPrivate);
+
+    /* ---------- ID card template ---------- */
+    const ID_FIELD_LABELS = { photo: "Photo", name: "Name", position: "Position", uniqueId: "Member ID", validDate: "Valid Until", email: "Email", qr: "QR Code" };
+    let draftIdCard = { template: "", fields: {}, allowPublicPrint: true };
+    let previewToken = 0, previewTimer = null;
+    const sampleMember = () => (cmsData.verifiedMembers || [])[0] || { name: "Sample Member Name", position: "Executive Member", uniqueId: "SF-2026-0001", validDate: "31/12/2027", email: "member@example.com", photo: "logo.png" };
+    function renderIdFieldTable() {
+      const f = idFields(draftIdCard);
+      $id("idFieldRows").innerHTML = Object.keys(ID_FIELD_LABELS).map((k) => {
+        const num = (p) => f[k][p] === undefined ? "<td></td>" : `<td><input type="number" step="0.5" class="search-box id-num" data-k="${k}" data-p="${p}" value="${f[k][p]}" /></td>`;
+        return `<tr><td><label><input type="checkbox" data-k="${k}" data-p="show" ${f[k].show ? "checked" : ""} /> ${ID_FIELD_LABELS[k]}</label></td>
+          ${num("x")}${num("y")}${num("w")}${num("h")}${num("size")}
+          <td>${f[k].color ? `<input type="color" data-k="${k}" data-p="color" value="${f[k].color}" />` : ""}</td></tr>`;
+      }).join("");
+    }
+    function scheduleIdPreview() {
+      clearTimeout(previewTimer);
+      previewTimer = setTimeout(async () => {
+        const token = ++previewToken;
+        try {
+          const canvas = await renderIdCard(sampleMember(), { ...cmsData, idCard: draftIdCard }, endpointUrl());
+          if (token !== previewToken) return;
+          canvas.className = "id-canvas";
+          $id("idPreview").replaceChildren(canvas);
+        } catch (err) { $id("idPreview").textContent = err.message; }
+      }, 250);
+    }
+    function loadIdDesigner() {
+      draftIdCard = structuredClone({ template: "", fields: {}, allowPublicPrint: true, ...(cmsData.idCard || {}) });
+      $id("idTemplate").value = draftIdCard.template;
+      $id("prevIdTemplate").src = draftIdCard.template || "logo.png";
+      $id("idAllowPrint").checked = draftIdCard.allowPublicPrint !== false;
+      $id("idFieldsBox").style.display = draftIdCard.template ? "block" : "none";
+      renderIdFieldTable();
+      if ($id("f-idcard").classList.contains("active")) scheduleIdPreview();
+    }
+    function templateChanged() {
+      draftIdCard.template = $id("idTemplate").value.trim();
+      $id("idFieldsBox").style.display = draftIdCard.template ? "block" : "none";
+      scheduleIdPreview();
+    }
+    $id("idTemplate").addEventListener("input", templateChanged);
+    $id("idTemplate").addEventListener("change", templateChanged);
+    $id("btnClearIdTemplate").addEventListener("click", templateChanged);
+    $id("idAllowPrint").addEventListener("change", (e) => { draftIdCard.allowPublicPrint = e.target.checked; });
+    $id("idFieldRows").addEventListener("input", (e) => {
+      const { k, p } = e.target.dataset;
+      if (!k) return;
+      draftIdCard.fields[k] = { ...idFields(draftIdCard)[k], [p]: p === "show" ? e.target.checked : p === "color" ? e.target.value : Number(e.target.value) };
+      scheduleIdPreview();
+    });
+    // Choose an item, then tap the preview to place it there.
+    $id("idPreview").addEventListener("click", (e) => {
+      const canvas = $id("idPreview").querySelector("canvas");
+      if (!canvas || !draftIdCard.template) return;
+      const r = canvas.getBoundingClientRect();
+      const k = $id("idPlaceField").value;
+      const field = { ...idFields(draftIdCard)[k] };
+      const x = (e.clientX - r.left) / r.width * 100, y = (e.clientY - r.top) / r.height * 100;
+      // photo and QR are centred on the tapped point
+      const h = k === "qr" ? field.w * canvas.width / canvas.height : field.h || 0;
+      field.x = Math.round((x - (field.w || 0) / 2) * 2) / 2;
+      field.y = Math.round((y - h / 2) * 2) / 2;
+      draftIdCard.fields[k] = field;
+      renderIdFieldTable();
+      scheduleIdPreview();
+    });
+    $id("idCardForm").addEventListener("submit", async (e) => {
+      e.preventDefault();
+      draftIdCard.template = $id("idTemplate").value.trim();
+      cmsData.idCard = structuredClone(draftIdCard);
+      await saveCms("ID card template saved.");
+      showMsg("msgIdCard", "Saved. New and existing ID cards now use this design.");
+    });
+    document.querySelector('[data-folder="f-idcard"]').addEventListener("click", () => setTimeout(scheduleIdPreview, 0));
+    ["f-apps", "f-log", "f-finance"].forEach((f) => document.querySelector(`[data-folder="${f}"]`).addEventListener("click", refreshPrivate));
+
+    function renderExtras() {
+      renderFinance();
+      renderApplications();
+      renderLogAndBackups();
+    }
+
+    /* ================= AUTO SAVE & AUTO SYNC ================= */
+    // Settings forms save themselves. Add-item forms, payment numbers and the script URL keep their Save button.
+    const AUTO_FORMS = ["heroForm", "statsForm", "aboutForm", "founderForm", "showcaseForm", "showFinanceForm"];
+    const AUTO_CONTACT = ["setEmail", "setWa", "setFb", "setInsta", "setCopy"];
+    const WATCHED_FORMS = [...AUTO_FORMS, "contactSetForm", "donateNumForm", "idCardForm"];
+    const dirtyFields = new Set();
+    const autoTimers = {};
+    let idDesignDirty = false;
+
+    function setSaveState(text) { $id("saveState").textContent = text; }
+    function scheduleAutoSave(form) {
+      clearTimeout(autoTimers[form.id]);
+      setSaveState("Saving soon…");
+      autoTimers[form.id] = setTimeout(() => {
+        delete autoTimers[form.id];
+        if (blockReason()) return scheduleAutoSave(form);
+        if (!form.checkValidity()) return setSaveState("Not saved: fill in the required fields");
+        form.requestSubmit();
+      }, 2500);
+    }
+    function onFieldEdit(e) {
+      const form = e.target.form;
+      if (!form || !WATCHED_FORMS.includes(form.id) || e.target.type === "file") return;
+      dirtyFields.add(e.target);
+      if (form.id === "idCardForm") idDesignDirty = true;
+      const auto = AUTO_FORMS.includes(form.id) || AUTO_CONTACT.includes(e.target.id);
+      if (!auto) return setSaveState("Unsaved — click the Save button");
+      // wait until the person leaves the field, so half-typed text is never published
+      if (e.type === "change") scheduleAutoSave(form);
+      else { clearTimeout(autoTimers[form.id]); setSaveState("Typing…"); }
+    }
+    document.addEventListener("input", onFieldEdit);
+    document.addEventListener("change", onFieldEdit);
+    document.addEventListener("submit", (e) => {
+      if (!WATCHED_FORMS.includes(e.target.id)) return;
+      clearTimeout(autoTimers[e.target.id]);
+      delete autoTimers[e.target.id];
+      dirtyFields.forEach((el) => { if (el.form === e.target || !el.isConnected) dirtyFields.delete(el); });
+      if (e.target.id === "idCardForm") idDesignDirty = false;
+    });
+    // "Clear" buttons next to a photo count as an edit too
+    [["btnClearHeroLogo", "sHeroLogo"], ["btnClearFounderPhoto", "fPhoto"], ["btnClearShowcaseImg", "shImgData"]].forEach(([button, input]) => {
+      $id(button).addEventListener("click", () => $id(input).dispatchEvent(new Event("change", { bubbles: true })));
+    });
+    window.addEventListener("beforeunload", (e) => {
+      if (dirtyFields.size || Object.keys(autoTimers).length || uploadsInProgress) { e.preventDefault(); e.returnValue = ""; }
+    });
+
+    // Pick up changes made on other devices.
+    let checking = false;
+    async function autoSync() {
+      if (checking || document.hidden || !authToken || !driveReady || uploadsInProgress || Object.keys(autoTimers).length) return;
+      checking = true;
+      try {
+        await cmsSaveQueue;
+        const revBefore = cmsRev;
+        const out = await api({ action: "getAdmin" });
+        if (out.ok && out.record && out.record.site && cmsRev === revBefore && out.rev !== cmsRev && !Object.keys(autoTimers).length) {
+          takeAdminData(out);
+          cmsData = mergeCms(out.record);
+          await saveIdbCms(cmsData);
+          writeLocalStorageSafe(cmsData);
+          refreshAll();
+          showToast("Updated with changes from another device.");
+        }
+      } catch (_) {}
+      checking = false;
+    }
+    setInterval(autoSync, 60000);
+    document.addEventListener("visibilitychange", autoSync);
+    window.addEventListener("focus", autoSync);
+
     (async function bootAdmin() {
       let localObj = null;
       try {
@@ -2747,7 +3527,7 @@
 
       try {
         const sess = JSON.parse(sessionStorage.getItem(SESSION_KEY) || "null");
-        if (sess && sess.username) openDashboard(sess);
+        if (sess && sess.token) openDashboard(sess);
       } catch (_) {}
     })();
   </script>
