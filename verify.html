@@ -1,0 +1,26 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="UTF-8" /><meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>Member Verification | Shikhor Foundation</title>
+<style>body{margin:0;font-family:system-ui,sans-serif;background:#F6F1E7;color:#3B271C;text-align:center;padding:24px}main{max-width:380px;margin:auto;background:#fff;border:2px solid #B6885A;border-radius:18px;padding:24px}img{width:130px;height:150px;object-fit:cover;border-radius:10px}#s{font-weight:800;padding:8px;border-radius:999px}</style></head>
+<body><main><h2>SHIKHOR FOUNDATION</h2><p id="s">Checking...</p><div id="d"></div></main>
+<script>
+const API = "https://script.google.com/macros/s/AKfycbz2WpFGIflXeMyitUY-Nzw0Op74WBluvKqAHKjqOIw2Mv09boC6by1XmT0BHgl-jGeq/exec";
+const $ = (i) => document.getElementById(i);
+const add = (tag, text) => { const e = document.createElement(tag); e.textContent = text; $("d").appendChild(e); return e; };
+(async () => {
+  const id = new URLSearchParams(location.search).get("id") || "";
+  try {
+    const out = await (await fetch(API + "?action=verify&id=" + encodeURIComponent(id), { cache: "no-store" })).json();
+    if (!out.ok || !out.status) throw new Error();
+    $("s").textContent = out.status === "ACTIVE" ? "✓ VERIFIED" : out.status;
+    $("s").style.background = out.status === "ACTIVE" ? "#E2F1E8" : "#FDECEC";
+    const m = out.member;
+    if (!m) return;
+    const img = add("img", ""); img.alt = "";
+    const drive = m.photo.match(/drive\.google\.com\/.*[?&]id=([\w-]+)/);
+    img.src = drive ? (await (await fetch(API + "?action=image&id=" + drive[1])).json()).dataUrl : (m.photo || "logo.png");
+    add("h3", m.name); add("p", [m.position, m.department].filter(Boolean).join(" • "));
+    add("p", "ID No.: " + m.uniqueId); add("p", "Valid Until: " + (m.validDate || "N/A"));
+  } catch (_) { $("s").textContent = "Could not check. Please try again."; }
+})();
+</script></body></html>
