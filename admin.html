@@ -2787,26 +2787,34 @@
 
     let currentCardMember = null;
     async function showEngineCard(m) {
-      const { front, back } = await ShikhorIdEngine.renderBothSides(m, cmsData, endpointUrl());
-      if (currentCardMember !== m) return;
-      const box = document.getElementById("idCardContent");
-      box.querySelector(".id-card-preview").style.display = "none";
-      [front.canvas, back.canvas].forEach((c) => { c.className = "id-canvas"; box.appendChild(c); });
+      try {
+        const { front, back, photoMissing } = await ShikhorIdEngine.renderBothSides(m, cmsData, endpointUrl());
+        if (currentCardMember !== m) return;
+        const box = document.getElementById("idCardContent");
+        box.querySelector(".id-card-preview").style.display = "none";
+        box.querySelectorAll(".id-canvas").forEach((c) => c.remove()); // no duplicate cards
+        [front.canvas, back.canvas].forEach((c) => { c.className = "id-canvas"; box.appendChild(c); });
+        if (photoMissing) showToast("Member photo could not be loaded. Please upload it again.");
+      } catch (err) { showToast(err.message || "Could not make the card."); }
     }
     async function engineCard(m, kind) {
       const E = ShikhorIdEngine;
+      // Open the print tab at once, otherwise the browser blocks it as a pop-up.
+      const printTab = kind === "print" ? window.open("", "_blank") : null;
       try {
         const { front, back } = await E.renderBothSides(m, cmsData, endpointUrl());
         const name = String(m.uniqueId).replace(/[^\w-]/g, "_");
         if (kind === "pdf") return E.downloadBlob(E.buildMultiPagePdfBlob([front, back]), `ID-${name}.pdf`);
         if (kind === "print") {
           const url = URL.createObjectURL(E.buildMultiPagePdfBlob([front, back]));
-          return void window.open(url, "_blank");
+          if (printTab) printTab.location.href = url;
+          else showToast("Pop-up blocked. Allow pop-ups and try again.");
+          return;
         }
         for (const [side, s] of [["front", front], ["back", back]]) {
           E.downloadBlob(await E.canvasToBlob(s.canvas, kind === "jpg" ? "image/jpeg" : "image/png"), `ID-${name}-${side}.${kind}`);
         }
-      } catch (err) { showToast(err.message || "Could not make the card."); }
+      } catch (err) { printTab?.close(); showToast(err.message || "Could not make the card."); }
     }
     async function showTemplateCard(m) {
       const box = document.getElementById("idCardContent");
