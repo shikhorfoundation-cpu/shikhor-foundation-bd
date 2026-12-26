@@ -1515,7 +1515,7 @@
       if (!raw) return "";
       try {
         const url = new URL(raw, window.location.href);
-        const fromQuery = url.searchParams.get("verify");
+        const fromQuery = url.searchParams.get("verify") || (/verify\.html$/i.test(url.pathname) ? url.searchParams.get("id") || url.searchParams.get("ID") : "");
         if (fromQuery) return fromQuery.trim().toUpperCase();
       } catch (_) {}
       const queryMatch = raw.match(/[?&]verify=([^&#]+)/i);
