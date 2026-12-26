@@ -1183,6 +1183,7 @@
   </a>
 
   <script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
+  <script src="id-card-engine.js"></script>
   <script>
     const STORAGE_KEY = "SHIKHOR_FULL_CMS_V2";
     const IDB_NAME = "ShikhorStudioDB";
@@ -1360,13 +1361,31 @@
       if (!m) return;
       const status = document.getElementById("qrStatus");
       status.textContent = "Making your ID card...";
+      const endpoint = activeData.site.syncEndpoint || DEFAULT_SYNC_ENDPOINT;
+      const E = window.ShikhorIdEngine; // same card design as the admin panel
+      const printTab = E && kind === "print" ? window.open("", "_blank") : null;
       try {
-        const canvas = await renderIdCard(m, activeData, activeData.site.syncEndpoint || DEFAULT_SYNC_ENDPOINT);
+        if (E) {
+          const { front, back } = await E.renderBothSides(m, activeData, endpoint);
+          const name = String(m.uniqueId).replace(/[^\w-]/g, "_");
+          if (kind === "png") {
+            E.downloadBlob(await E.canvasToBlob(front.canvas, "image/png"), `ID-${name}-front.png`);
+            E.downloadBlob(await E.canvasToBlob(back.canvas, "image/png"), `ID-${name}-back.png`);
+          } else {
+            const pdf = E.buildMultiPagePdfBlob([front, back]);
+            if (kind === "pdf") E.downloadBlob(pdf, `ID-${name}.pdf`);
+            else if (printTab) printTab.location.href = URL.createObjectURL(pdf);
+            else throw new Error("Pop-up blocked. Allow pop-ups and try again.");
+          }
+          status.textContent = "";
+          return;
+        }
+        const canvas = await renderIdCard(m, activeData, endpoint);
         status.textContent = "";
         if (kind === "png") idDownloadPng(canvas, m);
         else if (kind === "pdf") idDownloadPdf(canvas, m);
         else idPrint(canvas);
-      } catch (err) { status.textContent = err.message || "Could not make the card."; }
+      } catch (err) { printTab?.close(); status.textContent = err.message || "Could not make the card."; }
     }
 
     function formatDisplayDate(raw) {
@@ -1518,8 +1537,12 @@
       const list = Array.isArray(activeData.verifiedMembers) ? activeData.verifiedMembers : [];
       const found = list.find((m) => String(m.uniqueId || "").trim().toUpperCase() === inputId);
 
-      verifiedCardMember = found && !["Suspended", "Inactive"].includes(found.status) ? found : null;
-      if (found && !["Suspended", "Inactive"].includes(found.status)) {
+      // An expired card (Valid Until in dd/mm/yyyy) is not verified.
+      const d = String((found && found.validDate) || "").match(/^(\d{1,2})\/(\d{1,2})\/(\d{4})$/);
+      const expired = !!d && new Date(+d[3], +d[2] - 1, +d[1], 23, 59, 59) < new Date();
+      const active = !!found && !expired && !["Suspended", "Inactive"].includes(found.status);
+      verifiedCardMember = active ? found : null;
+      if (active) {
         box.innerHTML = `
           <div class="ver-result-card ok">
             <img src="logo.png" alt="Shikhor Foundation" style="display:block;width:90px;margin:0 auto 8px;" />
@@ -1546,7 +1569,7 @@
           <div class="ver-result-card err">
             <div class="ver-badge err">✕ NOT VERIFIED</div>
             <p style="margin:0;font-size:0.9rem;color:var(--err);">
-              ${found ? `ID <strong>${esc(inputId)}</strong> is currently suspended or invalid.` : `No official member record found for ID <strong>${esc(inputId)}</strong>.`}
+              ${found ? `ID <strong>${esc(inputId)}</strong> is currently ${expired ? "expired" : "suspended or invalid"}.` : `No official member record found for ID <strong>${esc(inputId)}</strong>.`}
             </p>
           </div>
         `;
