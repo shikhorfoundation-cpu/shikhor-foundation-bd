@@ -1525,6 +1525,8 @@
       box.textContent = syncActive ? "Google Drive Sync & Backup ON for Phone & PC." : "Set Drive URL in #12.";
     }
 
+    let savesRunning = 0; // warn before closing while a save is still going
+    window.addEventListener("beforeunload", (e) => { if (savesRunning) { e.preventDefault(); e.returnValue = ""; } });
     let currentAdmin = null;
     let cmsData = structuredClone(DEFAULT_CMS);
     let draftNoticeImages = [];
@@ -1620,8 +1622,13 @@
     let cmsSaveQueue = Promise.resolve();
 
     async function saveCms(toastText = "Saved successfully.") {
+      savesRunning++;
       cmsSaveQueue = cmsSaveQueue.then(async () => {
         cmsData = mergeCms(cmsData);
+        // Show the change on screen at once; Drive is updated in the background.
+        refreshAll();
+        setSaveState("Saving to Drive...");
+        showToast("Saving to Drive... please keep this page open.");
         const localSaved = await saveIdbCms(cmsData);
         const localStorageSaved = writeLocalStorageSafe(cmsData);
         const driveSaved = await pushToSyncEndpoint(cmsData, true);
@@ -1651,7 +1658,7 @@
         console.error("CMS save failed:", err);
         showToast("Save failed. Please check the browser console.");
         return { localSaved: false, localStorageSaved: false, driveSaved: false };
-      });
+      }).finally(() => { savesRunning--; });
       return cmsSaveQueue;
     }
 
