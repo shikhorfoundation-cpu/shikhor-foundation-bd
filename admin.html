@@ -1968,6 +1968,8 @@
       button.textContent = "Signing in...";
       try {
         authToken = "";
+        // Sign in through the current script, not an old URL remembered by this browser.
+        if (cmsData.site) cmsData.site.syncEndpoint = DEFAULT_SYNC_ENDPOINT;
         const out = await api({
           action: "login",
           username: document.getElementById("usernameInput").value.trim(),
