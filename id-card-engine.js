@@ -34,8 +34,8 @@
     return c;
   }
   async function renderBothSides(member, data, endpoint) {
-    const [ft, bt, photo, logo] = await Promise.all([
-      load("id-front.png"), load("id-back.png"), loadPhoto(member.photo, endpoint), load("logo.png")
+    const [ft, bt, photo, logo, sign] = await Promise.all([
+      load("id-front.png"), load("id-back.png"), loadPhoto(member.photo, endpoint), load("logo.png"), load("signature.png")
     ]);
     if (!ft || !bt) throw new Error("id-front.png / id-back.png not found.");
     if (document.fonts) {
@@ -63,6 +63,15 @@
       while (f.measureText(text).width > W * 0.54 && size > 10);
       f.fillText(text, W * 0.325, H * y / 100);
     });
+
+    if (sign) {
+      // Cover the signature printed on id-front.png, then draw signature.png above the line.
+      const x = W * 0.37, y = H * 0.823, w = W * 0.26, h = H * 0.07;
+      // Stretch the background just left of the box across it, so no coloured patch shows.
+      f.drawImage(front, (x - 4) * SCALE, y * SCALE, 1, h * SCALE, x, y, w, h);
+      const k = Math.min(w / sign.width, h / sign.height);
+      f.drawImage(sign, x + (w - sign.width * k) / 2, y + h - sign.height * k, sign.width * k, sign.height * k);
+    }
 
     const back = blank(bt), b = back.getContext("2d");
     if (typeof QRCode === "undefined") throw new Error("QR library could not load.");
