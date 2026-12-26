@@ -3,6 +3,7 @@
   const W = 638, H = 1011, SCALE = 2; // ~600 DPI at CR80 (53.98 x 85.6 mm)
 
   const load = (src) => new Promise((ok) => {
+    if (!src) return ok(null);
     const img = new Image();
     img.crossOrigin = "anonymous";
     img.onload = () => ok(img);
@@ -10,17 +11,32 @@
     img.src = src;
   });
 
+  function resolveLocalOrUrl(src) {
+    const raw = String(src || "").trim();
+    if (!raw) return "";
+    if (/^(https?:|data:|blob:)/i.test(raw)) return raw;
+    return new URL(raw.replace(/^\.?\//, ""), window.location.href).href;
+  }
+
   async function loadPhoto(src, endpoint) {
-    const m = String(src || "").match(/drive\.google\.com\/(?:file\/d\/|.*[?&]id=)([\w-]+)/);
+    const raw = String(src || "").trim();
+    if (!raw) return null;
+
+    const m = raw.match(/drive\.google\.com\/(?:file\/d\/|.*[?&]id=)([\w-]+)/);
+    let resolved = raw;
     for (let i = 0; m && endpoint && i < 2; i++) {
       try {
         const res = await fetch(`${endpoint}?action=image&id=${encodeURIComponent(m[1])}`);
         if (!res.ok) continue;
         const out = await res.json();
-        if (out && out.dataUrl) { src = out.dataUrl; break; }
+        if (out && out.dataUrl) {
+          resolved = out.dataUrl;
+          break;
+        }
       } catch (_) {}
     }
-    return src ? load(src) : null;
+
+    return load(resolveLocalOrUrl(resolved));
   }
 
   function buildVerifyUrl(uniqueId) {
@@ -52,13 +68,17 @@
     return minSize;
   }
 
-  async function renderBothSides(member, _data, endpoint) {
-    const [ft, bt, photo, logo, sign] = await Promise.all([
-      load("id-front.png"),
-      load("id-back.png"),
+  async function renderBothSides(member, data, endpoint) {
+    const cfg = data && typeof data === "object" ? data : {};
+    const frontSrc = resolveLocalOrUrl(cfg.frontTemplate || "id-front.png");
+    const backSrc = resolveLocalOrUrl(cfg.backTemplate || "id-back.png");
+    const logoSrc = resolveLocalOrUrl(cfg.logo || "logo.png");
+
+    const [ft, bt, photo, logo] = await Promise.all([
+      load(frontSrc),
+      load(backSrc),
       loadPhoto(member && member.photo, endpoint),
-      load("logo.png"),
-      load("signature.png")
+      load(logoSrc)
     ]);
     if (!ft || !bt) throw new Error("id-front.png / id-back.png not found.");
 
@@ -73,7 +93,6 @@
     const front = blank(ft);
     const f = front.getContext("2d");
 
-    // Photo inside the rounded brown frame
     if (photo && photo.width && photo.height) {
       const px = W * 0.289;
       const py = H * 0.228;
@@ -91,7 +110,6 @@
       f.restore();
     }
 
-    // Fields inside the 6 rounded input boxes (left: ~36.8%, width: ~51.5%)
     const textX = W * 0.372;
     const maxTextW = W * 0.505;
     const rows = [
@@ -114,24 +132,6 @@
       f.fillText(str, textX, (H * yPct) / 100);
     }
 
-    // Signature right above the line (keeping the line & "Authorized Signature" intact)
-    if (sign && sign.width && sign.height) {
-      const sx = W * 0.36;
-      const sy = H * 0.848;
-      const sw = W * 0.28;
-      const sh = H * 0.046;
-
-      // Soft cream cover over the baked-in scribble without erasing the horizontal line
-      f.save();
-      f.fillStyle = "#FCF6EA";
-      f.fillRect(sx, sy, sw, sh - 3);
-      const k = Math.min(sw / sign.width, (sh - 4) / sign.height);
-      const dw = sign.width * k;
-      const dh = sign.height * k;
-      f.drawImage(sign, sx + (sw - dw) / 2, sy + (sh - 4) - dh, dw, dh);
-      f.restore();
-    }
-
     // ---------------- BACK ----------------
     const back = blank(bt);
     const b = back.getContext("2d");
@@ -149,7 +149,6 @@
     const qrCanvas = holder.querySelector("canvas");
     if (!qrCanvas) throw new Error("QR canvas could not be generated.");
 
-    // Centered inside the corner-bracket QR box
     const qrSize = W * 0.33;
     const qx = (W - qrSize) / 2;
     const qy = H * 0.295;
