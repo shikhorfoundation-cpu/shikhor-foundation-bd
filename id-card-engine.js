@@ -1,6 +1,6 @@
 // Shikhor Foundation ID card engine: fills id-front.png and id-back.png.
 (function (global) {
-  const W = 638, H = 1011;
+  const W = 638, H = 1011, SCALE = 2; // SCALE 2 = sharp 600 dpi output
   const load = (src) => new Promise((ok) => {
     const img = new Image();
     img.crossOrigin = "anonymous";
@@ -9,11 +9,11 @@
     img.src = src;
   });
   async function loadPhoto(src, endpoint) {
-    const m = String(src || "").match(/drive\.google\.com\/.*[?&]id=([\w-]+)/);
-    if (m && endpoint) {
+    const m = String(src || "").match(/drive\.google\.com\/(?:file\/d\/|.*[?&]id=)([\w-]+)/);
+    for (let i = 0; m && endpoint && i < 2; i++) { // one retry
       try {
         const out = await (await fetch(`${endpoint}?action=image&id=${m[1]}`)).json();
-        if (out.dataUrl) src = out.dataUrl;
+        if (out.dataUrl) { src = out.dataUrl; break; }
       } catch (_) {}
     }
     return src ? load(src) : null;
@@ -26,8 +26,11 @@
   }
   function blank(template) {
     const c = document.createElement("canvas");
-    c.width = W; c.height = H;
-    c.getContext("2d").drawImage(template, 0, 0, W, H);
+    c.width = W * SCALE; c.height = H * SCALE;
+    const ctx = c.getContext("2d");
+    ctx.scale(SCALE, SCALE);
+    ctx.imageSmoothingQuality = "high";
+    ctx.drawImage(template, 0, 0, W, H);
     return c;
   }
   async function renderBothSides(member, data, endpoint) {
@@ -35,7 +38,11 @@
       load("id-front.png"), load("id-back.png"), loadPhoto(member.photo, endpoint), load("logo.png")
     ]);
     if (!ft || !bt) throw new Error("id-front.png / id-back.png not found.");
-    if (document.fonts) await document.fonts.ready;
+    if (document.fonts) {
+      // Load the fonts with the member's own text, so Bangla letters render correctly.
+      const text = [member.name, member.position, member.department].join(" ") || "A";
+      await Promise.all(["Inter", "Hind Siliguri"].map((n) => document.fonts.load(`700 26px '${n}'`, text))).catch(() => {});
+    }
 
     const front = blank(ft), f = front.getContext("2d");
     if (photo) {
@@ -71,7 +78,7 @@
       b.imageSmoothingEnabled = true;
       b.drawImage(logo, x + mid, y + mid, box, box);
     }
-    return { front: { canvas: front }, back: { canvas: back } };
+    return { front: { canvas: front }, back: { canvas: back }, photoMissing: !!member.photo && !photo };
   }
   // Two pages, CR80 portrait (53.98 x 85.6 mm).
   function buildMultiPagePdfBlob(sides) {
@@ -79,7 +86,7 @@
     const add = (o) => objs.push(o);
     sides.forEach(({ canvas }) => {
       const jpg = atob(canvas.toDataURL("image/jpeg", 0.98).split(",")[1]);
-      const img = add(`<< /Type /XObject /Subtype /Image /Width ${W} /Height ${H} /ColorSpace /DeviceRGB /BitsPerComponent 8 /Filter /DCTDecode /Length ${jpg.length} >>\nstream\n${jpg}\nendstream`);
+      const img = add(`<< /Type /XObject /Subtype /Image /Width ${canvas.width} /Height ${canvas.height} /ColorSpace /DeviceRGB /BitsPerComponent 8 /Filter /DCTDecode /Length ${jpg.length} >>\nstream\n${jpg}\nendstream`);
       const draw = `q ${pw} 0 0 ${ph} 0 0 cm /I Do Q`;
       const content = add(`<< /Length ${draw.length} >>\nstream\n${draw}\nendstream`);
       kids.push(add(`<< /Type /Page /Parent 2 0 R /MediaBox [0 0 ${pw} ${ph}] /Resources << /XObject << /I ${img} 0 R >> >> /Contents ${content} 0 R >>`));
