@@ -1188,7 +1188,7 @@
     const STORAGE_KEY = "SHIKHOR_FULL_CMS_V2";
     const IDB_NAME = "ShikhorStudioDB";
     const IDB_STORE = "cmsStore";
-    const DEFAULT_SYNC_ENDPOINT = "https://script.google.com/macros/s/AKfycbz2WpFGIflXeMyitUY-Nzw0Op74WBluvKqAHKjqOIw2Mv09boC6by1XmT0BHgl-jGeq/exec";
+    const DEFAULT_SYNC_ENDPOINT = "https://script.google.com/macros/s/AKfycbzOuRZKGKizBXC7lHCgEoNvmoLVwxek8xG0hxRgSy1UQxG2aCaxOpA-0At59kiJSRrI/exec";
 
     const DEFAULT_CMS = {
       site: {
@@ -1361,7 +1361,7 @@
       if (!m) return;
       const status = document.getElementById("qrStatus");
       status.textContent = "Making your ID card...";
-      const endpoint = activeData.site.syncEndpoint || DEFAULT_SYNC_ENDPOINT;
+      const endpoint = DEFAULT_SYNC_ENDPOINT;
       const E = window.ShikhorIdEngine; // same card design as the admin panel
       const printTab = E && kind === "print" ? window.open("", "_blank") : null;
       try {
@@ -1526,8 +1526,19 @@
       return raw.replace(/^\s+|\s+$/g, "").toUpperCase();
     }
 
-    function runMemberVerify(e) {
+    // Always check against the latest data on the server, not the copy loaded with the page.
+    async function runMemberVerify(e) {
       if (e) e.preventDefault();
+      const box = document.getElementById("verifyResultBox");
+      if (!document.getElementById("verifyIdInput").value.trim()) return;
+      box.innerHTML = `<p style="text-align:center;">Checking...</p>`;
+      const latest = await fetchRemoteCms(activeData);
+      if (latest) renderSite(latest);
+      showVerifyResult();
+      if (!latest) box.insertAdjacentHTML("beforeend", `<p style="text-align:center;font-size:0.8rem;">Could not reach the server. This result may be out of date.</p>`);
+    }
+
+    function showVerifyResult() {
       const inputEl = document.getElementById("verifyIdInput");
       const inputId = extractVerifyId(inputEl.value);
       inputEl.value = inputId;
@@ -1698,7 +1709,7 @@
     }
 
     async function fetchRemoteCms(localObj) {
-      const endpoint = ((localObj && localObj.site && localObj.site.syncEndpoint) || DEFAULT_CMS.site.syncEndpoint || DEFAULT_SYNC_ENDPOINT).trim();
+      const endpoint = DEFAULT_SYNC_ENDPOINT;
       if (!endpoint) return null;
       try {
         const sep = endpoint.includes("?") ? "&" : "?";
@@ -2192,7 +2203,7 @@
       button.disabled = true;
       status.textContent = "Sending...";
       try {
-        const res = await fetch(activeData.site.syncEndpoint || DEFAULT_SYNC_ENDPOINT, {
+        const res = await fetch(DEFAULT_SYNC_ENDPOINT, {
           method: "POST",
           headers: { "Content-Type": "text/plain;charset=utf-8" },
           body: JSON.stringify({ action: "apply", ...Object.fromEntries(new FormData(form)) })
